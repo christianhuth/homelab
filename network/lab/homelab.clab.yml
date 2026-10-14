@@ -1,0 +1,144 @@
+# The homelab network as a containerlab topology. Start it with ./lab.sh deploy,
+# not with containerlab directly -- see README.md.
+#
+#   isp ── busquets ── xavi ── kroos ── client
+#                       ├── minipc1..3 (2 ports each)
+#                       └── adguard (192.168.0.53)
+#
+# Port naming: on the MikroTik nodes "ethN" is the Nth port of the REAL device,
+# because render.awk renames the CHR interfaces to the real names:
+#
+#   CRS310 (xavi, kroos): eth1-eth8 = ether1-ether8, eth9 = sfp-sfpplus1, eth10 = sfp-sfpplus2
+#   hAP ax³ (busquets):   eth1-eth5 = ether1-ether5
+#
+# (Do not use containerlab's "etherN" aliases here -- they name the CHR's
+# interfaces, which are shifted by one against the real ones.)
+
+name: homelab
+
+topology:
+  kinds:
+    mikrotik_ros:
+      image: vrnetlab/mikrotik_routeros:7.24.4
+    linux:
+      image: ghcr.io/hellt/network-multitool
+
+  nodes:
+    # --- MikroTik ----------------------------------------------------------
+    # login admin/admin; ports are published on localhost (ssh -p 2201 admin@localhost)
+    busquets:
+      kind: mikrotik_ros
+      startup-config: rendered/busquets.rsc
+      ports: ["2201:22", "8201:8291"]
+    xavi:
+      kind: mikrotik_ros
+      startup-config: rendered/xavi.rsc
+      ports: ["2202:22", "8202:8291"]
+    kroos:
+      kind: mikrotik_ros
+      startup-config: rendered/kroos.rsc
+      ports: ["2203:22", "8203:8291"]
+
+    # --- Upstream ----------------------------------------------------------
+    # Plays the ISP: DHCP on the line to busquets, NAT out to the real internet
+    # through its management interface.
+    isp:
+      kind: linux
+      binds: ["isp/udhcpd.conf:/etc/udhcpd.conf:ro"]
+      sysctls:
+        net.ipv4.ip_forward: 1
+      exec:
+        - ethtool -K eth1 tx off
+        - ip link set eth1 mtu 1500
+        - ip addr add 100.64.0.1/24 dev eth1
+        - iptables-nft -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+        - udhcpd /etc/udhcpd.conf
+
+    # --- Endpoints ---------------------------------------------------------
+    # Each endpoint first drops its default routes via the management interface,
+    # so all of its traffic really goes through the lab. Then, per lab port:
+    #   - TX checksum offload off: the CHR VMs drop frames whose checksum the
+    #     sending veth left to "hardware" -- ICMP works without, TCP/UDP do not.
+    #   - MTU 1500 like the real network. containerlab's default is 9500, and
+    #     the CHR bridges silently drop anything above 1500 -- small packets
+    #     work, TLS handshakes hang.
+    # The DHCP clients also unmount Docker's /etc/resolv.conf, otherwise udhcpc
+    # cannot replace it and DNS would keep going to Docker's resolver.
+
+    # AdGuard's image has no ethtool, so a multitool container owns the network
+    # namespace (address, routes, offload) and AdGuard joins it. accept_ra is
+    # off because xavi and kroos advertise themselves as IPv6 routers (see
+    # README) -- AdGuard would send its IPv6 upstream queries into that hole.
+    adguard:
+      kind: linux
+      ports: ["8053:80"]
+      sysctls:
+        net.ipv6.conf.default.accept_ra: 0
+      exec:
+        - ip route del default
+        - ip -6 route del default
+        - ethtool -K eth1 tx off
+        - ip link set eth1 mtu 1500
+        - ip addr add 192.168.0.53/24 dev eth1
+        - ip route add default via 192.168.0.1 dev eth1
+    adguard-app:
+      kind: linux
+      image: adguard/adguardhome:v0.107.79
+      network-mode: container:adguard
+      binds: ["rendered/adguard:/opt/adguardhome/conf"]
+
+    # The mini PCs get DHCP on their first port; the second one is up but left
+    # unconfigured, for trunk/bond experiments.
+    minipc1:
+      kind: linux
+      exec: &dhcp-client-2ports
+        - ip route del default
+        - ip -6 route del default
+        - ethtool -K eth1 tx off
+        - ethtool -K eth2 tx off
+        - ip link set eth1 mtu 1500
+        - ip link set eth2 mtu 1500
+        - umount /etc/resolv.conf
+        - ip link set eth2 up
+        - udhcpc -i eth1 -b
+    minipc2:
+      kind: linux
+      exec: *dhcp-client-2ports
+    minipc3:
+      kind: linux
+      exec: *dhcp-client-2ports
+
+    # Stands in for everything else plugged into kroos.
+    client:
+      kind: linux
+      exec:
+        - ip route del default
+        - ip -6 route del default
+        - ethtool -K eth1 tx off
+        - ip link set eth1 mtu 1500
+        - umount /etc/resolv.conf
+        - udhcpc -i eth1 -b
+
+  links:
+    - endpoints: ["isp:eth1", "busquets:eth1"]    # WAN: busquets ether1
+    - endpoints: ["busquets:eth2", "xavi:eth7"]   # busquets ether2 (assumed) - xavi ether7
+    - endpoints: ["xavi:eth8", "kroos:eth1"]      # xavi ether8 - kroos ether1
+
+    - endpoints: ["minipc1:eth1", "xavi:eth1"]
+    - endpoints: ["minipc1:eth2", "xavi:eth2"]
+    - endpoints: ["minipc2:eth1", "xavi:eth3"]
+    - endpoints: ["minipc2:eth2", "xavi:eth4"]
+    - endpoints: ["minipc3:eth1", "xavi:eth5"]
+    - endpoints: ["minipc3:eth2", "xavi:eth6"]
+    - endpoints: ["adguard:eth1", "xavi:eth9"]    # sfp-sfpplus1 (assumed)
+
+    - endpoints: ["client:eth1", "kroos:eth2"]
+
+    # vrnetlab only creates CHR ports up to the highest one in use. A dummy on
+    # each device's last port makes all of the real device's ports exist.
+    - type: dummy
+      endpoint: {node: busquets, interface: eth5}
+    - type: dummy
+      endpoint: {node: xavi, interface: eth10}
+    - type: dummy
+      endpoint: {node: kroos, interface: eth10}
