@@ -26,3 +26,34 @@
       domains). Once it's there, switch to `/certificate enable-ssl-certificate`
       on the devices: renewal happens on the device, and there is no token on
       it. See the [feature request](https://forum.mikrotik.com/t/feature-request-letsencrypt-certs-via-dns-challenge/182634).
+
+- [ ] **RouterOS 7.25 on all MikroTiks.** busquets runs 7.23.1, xavi and kroos
+      7.24.4. Bring all three to the current stable version, busquets first:
+      `/export file=before-update`, `/system package update install`, then
+      `/system routerboard upgrade` and `/system reboot`. Afterwards build the
+      lab's CHR image ([network/lab](network/lab/README.md)) with the same
+      version.
+
+- [ ] **Check the results of `mikrotik.yml`.**
+      - The JetKVMs have 192.168.10.21-.23. They get them when they renew
+        their lease, or right after a restart.
+      - xavi and kroos have no IPv6 addresses left (`/ipv6 address print`).
+        If they still do, the setting needs a reboot.
+
+- [ ] **SOPS without typing the PIN.** With PIN policy *once*, every sops call
+      asks for the PIN. Option: a new key in slot 2 with PIN policy *never* and
+      touch policy *cached* (one touch per Ansible run), `sops updatekeys` on
+      both files, then delete the key in slot 1. The price: a stolen YubiKey
+      alone is then enough. See [security/SOPS.md](security/SOPS.md).
+
+- [ ] **Install Proxmox.**
+      - BIOS settings on all nodes
+        ([platforms/proxmox](platforms/proxmox/README.md)).
+      - Disk info from one node via the installer's debug shell (`lsblk`,
+        `udevadm info` for `ID_PATH` and `ID_MODEL`).
+      - Then `playbooks/proxmox-isos.yml`, and the installation through the
+        JetKVMs.
+
+- [ ] **Renew the MikroTik certificates by mid-January 2027.** They expire on
+      2027-02-18. Run `ansible-playbook ansible/playbooks/mikrotik-certs.yml`;
+      it only renews within 30 days of expiry.
