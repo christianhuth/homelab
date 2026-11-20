@@ -1,7 +1,7 @@
 {
   description = "Tools for the homelab's IaC";
 
-  # Same channel as the nix-config, so the tools match what the laptop runs.
+  # Same channel as my nix-config, so the tools match what the laptops are running.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
   outputs =
