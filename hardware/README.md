@@ -16,7 +16,7 @@ What runs in the homelab. IPs are the target addresses from
 | JK-02    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-02      | 192.168.10.22 | kroos ether4               |
 | JK-03    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-03      | 192.168.10.23 | kroos ether5               |
 | PiG      | Raspberry Pi 3 Model B+             | AdGuard Home, DNS for the whole home | 192.168.20.53 | kroos ether2               |
-| ?        | Synology DS920+                     | NAS                                  | 192.168.20.55 | xavi ether7 (1 of 2 ports) |
+| nas      | Synology DS920+                     | NAS                                  | 192.168.20.55 | xavi ether7 (1 of 2 ports) |
 | --       | LogiLink PDU9C03                    | PDU                                  | --            | --                         |
 | sos      | gaming PC                           | gaming (SteamOS)                     | DHCP, VLAN 15 | kroos ether7               |
 | ? (x3)   | docking station ?                   | laptop docks                         | DHCP, VLAN 50 | one of them: kroos ether6  |
@@ -35,7 +35,7 @@ From top to bottom:
 | 1U     | xavi + kroos | MikroTik RMK-2/10 (two 200 mm devices side by side)                                                                             |
 | 2U     | M5-01..03    | shelf (for now)                                                                                                                 |
 | 1U     | JK-01..03    | [modular 1U mount for up to 6 JetKVMs](https://www.etsy.com/de/listing/4467473680/jetkvm-1-6-gerate-19-zoll-1u-modular) (Etsy) |
-| 4U     | NAS          | shelf                                                                                                                           |
+| 4U     | nas          | shelf                                                                                                                           |
 | 3x 1U  | --           | blanking panels                                                                                                                 |
 
 All 12U are used in front. The PDU (LogiLink PDU9C03, 1U, own 19" brackets)

@@ -15,7 +15,7 @@
 
 - [ ] **Let's Encrypt on the MikroTiks themselves.** For now, Ansible fetches
       the certificates for busquets, xavi and kroos (DNS-01 at Cloudflare,
-      names under `lab.christianhuth.de`) and uploads them to the devices.
+      names under `lab.christianhuth.dev`) and uploads them to the devices.
       RouterOS's own ACME client can't do that yet:
       - for your own domains, it only does HTTP-01, which needs port 80 open to
         the internet;

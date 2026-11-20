@@ -10,7 +10,7 @@ everything is set up from this repo, and a reinstall is repeatable.
 | What          | Decision                                                                      |
 | ------------- | ----------------------------------------------------------------------------- |
 | Version       | Proxmox VE 9.x                                                                |
-| Hostnames     | `m5-01.lab.christianhuth.de`, `m5-02...`, `m5-03...`                          |
+| Hostnames     | `m5-01.lab.christianhuth.dev`, `m5-02...`, `m5-03...`                         |
 | Cluster name  | `lab`                                                                         |
 | Boot disk     | the 1 TB NVMe, ZFS on a single disk. The installer leaves the 2 TB NVMe alone |
 | NIC names     | pinned by the installer: `nic0`, `nic1`                                       |

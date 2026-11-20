@@ -12,7 +12,7 @@ The same plan as data, which the playbooks read:
 | ---- | ----------- | ----------------- | ------------------------------------------ |
 | 10   | Management  | `192.168.10.0/24` | busquets, xavi, kroos, JK-01..03           |
 | 15   | Admin       | `192.168.15.0/24` | sos, WireGuard for admins                  |
-| 20   | Services    | `192.168.20.0/24` | NAS, PiG (AdGuard)                         |
+| 20   | Services    | `192.168.20.0/24` | nas, PiG (AdGuard)                         |
 | 30   | Clients     | `192.168.30.0/24` | phones, tablets, WireGuard for the family  |
 | 40   | IoT         | `192.168.40.0/24` | printer, Thermomix                         |
 | 50   | Guest       | `192.168.50.0/24` | guest wifi, the dock's port                |
@@ -56,10 +56,10 @@ Node _N_ gets `.1N` in every network, its JetKVM gets `.2N`.
 | 192.168.10.1        | busquets  | 192.168.0.1     | gateway of every VLAN is `.1` on busquets |
 | 192.168.10.6        | kroos     | 192.168.0.6     |                                          |
 | 192.168.10.8        | xavi      | 192.168.0.8     |                                          |
-| 192.168.10.21-23    | JK-01..03 | DHCP            |                                          |
+| 192.168.10.21-23    | JK-01..03 | DHCP (random)   |                                          |
 | 192.168.20.53       | PiG       | 192.168.0.53    | DNS for the whole home                   |
-| 192.168.20.55       | NAS       | 192.168.0.55    |                                          |
-| 192.168.60.11-13    | M5-01..03 | from the start  | nic0, `m5-0N.lab.christianhuth.de`       |
+| 192.168.20.55       | nas       | 192.168.0.55    |                                          |
+| 192.168.60.11-13    | M5-01..03 | from the start  | nic0, `m5-0N.lab.christianhuth.dev`      |
 | 192.168.61.11-13    | M5-01..03 | from the start  | nic1                                     |
 
 ## Until the VLANs exist
@@ -69,6 +69,9 @@ their final address sit in the same flat network. busquets carries the
 gateway of their network as an additional address on its LAN bridge:
 
 - `192.168.60.1/24` for the nodes' management addresses
+- `192.168.10.1/24` for the JetKVMs. They get their addresses as fixed DHCP
+  leases (by MAC) from busquets' DHCP server on the bridge, through a second
+  DHCP network for `192.168.10.0/24`
 - `192.168.61.0/24` needs nothing, it is not routed
 
 When the VLANs come, the switch ports get their VLANs and busquets moves these

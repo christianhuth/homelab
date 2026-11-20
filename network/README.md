@@ -26,7 +26,7 @@
 | ether4 | D0:EA:11:DA:DD:12 | 4           | M5-02                  |
 | ether5 | D0:EA:11:DA:DD:13 | 5           | M5-03                  |
 | ether6 | D0:EA:11:DA:DD:14 | 6           | M5-03                  |
-| ether7 | D0:EA:11:DA:DD:15 | 7           | NAS                    |
+| ether7 | D0:EA:11:DA:DD:15 | 7           | nas                    |
 | ether8 | D0:EA:11:DA:DD:16 | 8           | kroos                  |
 | sfp1   | D0:EA:11:DA:DD:17 | --          | --                     |
 | sfp2   | D0:EA:11:DA:DD:18 | --          | --                     |
