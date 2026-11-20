@@ -1,0 +1,5 @@
+# Which files SOPS encrypts, and for which keys. See security/SOPS.md.
+creation_rules:
+  - path_regex: \.sops\.yaml$
+    age: >-
+      age1yubikey1qda4fqux6vx86ccaw49xzvm23may4462xg8n8va3338gn572qqams3x8mvl

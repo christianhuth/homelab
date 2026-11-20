@@ -1,0 +1,6 @@
+# nix-direnv's cache of the dev shell
+.direnv/
+
+# age-plugin-yubikey writes the identity of a new key into the current
+# directory. It belongs in ~/.config/sops/age/keys.txt, not in the repo.
+age-yubikey-identity-*.txt
