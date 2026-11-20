@@ -21,9 +21,35 @@
           packages = with pkgs; [
             age # key pairs for SOPS
             age-plugin-yubikey # the age key lives on the YubiKey (PIV), not on disk
-            ansible
+            # Ansible plus the Python libraries its modules need on this machine.
+            # The collections come from ansible/requirements.yml instead.
+            (python3.withPackages (ps: [
+              ps.ansible-core
+              ps.librouteros # community.routeros' modules for the RouterOS API
+            ]))
             sops # secrets in the repo, encrypted for the age keys in .sops.yaml
           ];
+
+          shellHook = ''
+            repo="$(git rev-parse --show-toplevel)"
+
+            # ansible.cfg lives in ansible/. This makes it apply from anywhere
+            # in the repo, not only when running Ansible from that directory.
+            export ANSIBLE_CONFIG="$repo/ansible/ansible.cfg"
+
+            # The collections come from ansible/requirements.yml. Reinstall them
+            # whenever that file differs from the last install, which the
+            # checksum next to them records. Otherwise nothing runs (and no
+            # network is needed). Starting from an empty directory keeps
+            # collections dropped from requirements.yml from lingering.
+            if ! (cd "$repo/ansible" && sha256sum --status -c collections/.requirements.sha256 2>/dev/null); then
+              echo "Installing the Ansible collections from ansible/requirements.yml" >&2
+              rm -rf "$repo/ansible/collections/ansible_collections"
+              if (cd "$repo/ansible" && ansible-galaxy collection install -r requirements.yml >&2); then
+                (cd "$repo/ansible" && sha256sum requirements.yml > collections/.requirements.sha256)
+              fi
+            fi
+          '';
         };
       });
     };

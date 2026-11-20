@@ -1,0 +1,9 @@
+# Installed into collections/, which is not in git:
+#   ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: community.general # cloudflare_dns
+    version: 14.0.1
+  - name: community.routeros # the MikroTiks, through the RouterOS API
+    version: 3.23.0
+  - name: community.sops # decrypts the *.sops.yaml files
+    version: 2.5.1

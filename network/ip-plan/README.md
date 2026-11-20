@@ -3,6 +3,9 @@
 Every VLAN gets `192.168.<VLAN-ID>.0/24`, with the gateway on `.1`. IPv6 is
 off inside the homelab.
 
+The same plan as data, which the playbooks read:
+[ansible/inventory/group_vars/all/network.yml](../../ansible/inventory/group_vars/all/network.yml).
+
 ## VLANs
 
 | VLAN | Zone        | Network           | Devices                                    |

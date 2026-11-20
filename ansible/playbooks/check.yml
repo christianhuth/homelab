@@ -1,0 +1,30 @@
+# Checks that Ansible decrypted the secrets and that none of them is still a
+# placeholder. Prints the names of missing secrets, never a value.
+#
+# host_group_vars loads *.sops.yaml too, as plain YAML; community.sops.sops
+# runs after it and replaces the encrypted strings with the decrypted values.
+# A value still starting with ENC[ therefore means it was not decrypted.
+- name: Check the secrets
+  hosts: localhost
+  gather_facts: false
+  vars:
+    secret_names:
+      - cloudflare_api_token
+      - proxmox_root_password
+      - routeros_ansible_password
+  tasks:
+    - name: Collect the secrets that are not set or not decrypted
+      ansible.builtin.set_fact:
+        unset_secrets: "{{ unset_secrets | default([]) + [item] }}"
+      vars:
+        value: "{{ lookup('ansible.builtin.vars', item, default='') }}"
+      when: value in ['', 'CHANGE_ME'] or value is match('ENC\\[')
+      loop: "{{ secret_names }}"
+
+    - name: All secrets are set
+      ansible.builtin.assert:
+        that: unset_secrets | default([]) | length == 0
+        fail_msg: >-
+          Not set or not decrypted: {{ unset_secrets | default([]) | join(', ') }}.
+          Fill them in with: sops edit ansible/inventory/group_vars/all/secrets.sops.yaml
+        success_msg: All {{ secret_names | length }} secrets are set.

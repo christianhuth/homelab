@@ -1,0 +1,4 @@
+lab_domain: lab.christianhuth.de
+
+# PiG. Moves to 192.168.20.53 once VLAN 20 exists.
+dns_server: 192.168.0.53
