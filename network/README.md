@@ -36,12 +36,12 @@
 | Port   | MAC               | Patch panel | Device                 |
 | ------ | ----------------- | ----------- | ---------------------- |
 | ether1 | D0:EA:11:DA:AB:1D | 17          | xavi                   |
-| ether2 | D0:EA:11:DA:AB:1E | 18          | Raspberry Pi (AdGuard) |
+| ether2 | D0:EA:11:DA:AB:1E | 18          | PiG                    |
 | ether3 | D0:EA:11:DA:AB:1F | 19          | JK-01                  |
 | ether4 | D0:EA:11:DA:AB:20 | 20          | JK-02                  |
 | ether5 | D0:EA:11:DA:AB:21 | 21          | JK-03                  |
 | ether6 | D0:EA:11:DA:AB:22 | 22          | docking station        |
-| ether7 | D0:EA:11:DA:AB:23 | 23          | desktop PC             |
+| ether7 | D0:EA:11:DA:AB:23 | 23          | sos                    |
 | ether8 | D0:EA:11:DA:AB:24 | 24          | busquets               |
 | sfp1   | D0:EA:11:DA:AB:25 | --          | --                     |
 | sfp2   | D0:EA:11:DA:AB:26 | --          | --                     |

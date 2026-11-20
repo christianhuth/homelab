@@ -124,7 +124,7 @@ topology:
       kind: linux
       exec: *dhcp-client-2ports
 
-    # Sits where the desktop PC is (kroos ether7) and stands in for every client.
+    # Sits where the gaming PC sos is (kroos ether7) and stands in for every client.
     client:
       kind: linux
       exec:

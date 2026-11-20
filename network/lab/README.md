@@ -9,7 +9,7 @@ isp ── busquets ── kroos ── xavi ── minipc1..3   (xavi ether1-6,
        (hAP ax³)   (CRS310) (CRS310)
                      │
                      ├── adguard   (kroos ether2, 192.168.0.53)
-                     └── client    (kroos ether7, where the desktop PC is)
+                     └── client    (kroos ether7, where the gaming PC sos is)
 ```
 
 The links follow the real cabling in [../README.md](../README.md#port-assignments).

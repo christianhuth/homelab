@@ -14,10 +14,10 @@ What runs in the homelab. IPs are the current ones; the address plan lives in
 | JK-01    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-01        | ?            | kroos ether3                 |
 | JK-02    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-02        | ?            | kroos ether4                 |
 | JK-03    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-03        | ?            | kroos ether5                 |
-| ?        | Raspberry Pi ?                      | AdGuard Home, DNS for the whole home   | 192.168.0.53 | kroos ether2                 |
+| PiG      | Raspberry Pi 3 Model B+             | AdGuard Home, DNS for the whole home   | 192.168.0.53 | kroos ether2                 |
 | ?        | Synology DS920+                     | NAS                                    | 192.168.0.55 | xavi ether7 (1 of 2 ports)   |
 | --       | LogiLink PDU9C03                    | PDU                                    | --           | --                           |
-| ?        | desktop PC                          | gaming                                 | DHCP         | kroos ether7                 |
+| sos      | gaming PC                           | gaming (SteamOS)                       | DHCP         | kroos ether7                 |
 | ? (x3)   | docking station ?                   | laptop docks                           | DHCP         | one of them: kroos ether6    |
 
 Switch ports and patch panel: [../network/README.md](../network/README.md#port-assignments).
@@ -71,6 +71,15 @@ leaves the rack.
 ### MikroTik hAP ax³
 
 - 1x 2.5 GbE, 4x 1 GbE, wifi 6 (dual band)
+
+### Raspberry Pi 3 Model B+ (PiG)
+
+- Rev 1.3
+- CPU: Broadcom BCM2837B0, 4x Cortex-A53, 1.4 GHz
+- RAM: 1 GB
+- Network: Gigabit Ethernet over USB 2.0 (about 300 Mbit/s in practice),
+  wifi 5 (dual band)
+- Boot medium: SD card
 
 ### Synology DS920+
 
