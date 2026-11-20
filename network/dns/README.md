@@ -11,10 +11,15 @@
   - It can't clash with mDNS (`.local`), or with a made-up TLD that might be
     delegated publicly one day.
 - **Resolver for the whole home network: AdGuard Home on the Raspberry Pi
-  PiG, `192.168.0.53`.** busquets hands it out through DHCP, and xavi and
+  PiG, `192.168.0.53`** (later `192.168.20.53` in VLAN 20). busquets hands it out through DHCP, and xavi and
   kroos use it too (see [../README.md](../README.md)). It runs outside the
   cluster, so name resolution keeps working while the hypervisors or
   Kubernetes are down.
+
+- **Records and Let's Encrypt certificates from the first installation on,
+  managed as code** like everything else in the lab.
+- **`christianhuth.de` is hosted at Cloudflare.** Its API serves the DNS-01
+  challenge, and Ansible manages the records.
 
 ## Open
 

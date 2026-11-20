@@ -1,24 +1,25 @@
 # Hardware
 
-What runs in the homelab. IPs are the current ones; the address plan lives in
-[../network](../network). `?` = not documented yet.
+What runs in the homelab. IPs are the target addresses from
+[../network/ip-plan](../network/ip-plan/README.md), which also lists today's.
+`?` = not documented yet.
 
-| Name     | Model                               | Role                                   | IP           | Connected to                 |
-| -------- | ----------------------------------- | -------------------------------------- | ------------ | ---------------------------- |
-| busquets | MikroTik hAP ax³                    | router, DHCP, wifi                     | 192.168.0.1  | ISP (?), kroos ether8        |
-| xavi     | MikroTik CRS310-8G+2S+              | switch                                 | 192.168.0.8  | kroos                        |
-| kroos    | MikroTik CRS310-8G+2S+              | switch                                 | 192.168.0.6  | busquets, xavi               |
-| M5-01    | GMKtec NucBox M5 Ultra              | private cloud + Kubernetes             | ?            | xavi ether1 + ether2         |
-| M5-02    | GMKtec NucBox M5 Ultra              | private cloud + Kubernetes             | ?            | xavi ether3 + ether4         |
-| M5-03    | GMKtec NucBox M5 Ultra              | private cloud + Kubernetes             | ?            | xavi ether5 + ether6         |
-| JK-01    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-01        | ?            | kroos ether3                 |
-| JK-02    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-02        | ?            | kroos ether4                 |
-| JK-03    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-03        | ?            | kroos ether5                 |
-| PiG      | Raspberry Pi 3 Model B+             | AdGuard Home, DNS for the whole home   | 192.168.0.53 | kroos ether2                 |
-| ?        | Synology DS920+                     | NAS                                    | 192.168.0.55 | xavi ether7 (1 of 2 ports)   |
-| --       | LogiLink PDU9C03                    | PDU                                    | --           | --                           |
-| sos      | gaming PC                           | gaming (SteamOS)                       | DHCP         | kroos ether7                 |
-| ? (x3)   | docking station ?                   | laptop docks                           | DHCP         | one of them: kroos ether6    |
+| Name     | Model                               | Role                                 | IP            | Connected to               |
+| -------- | ----------------------------------- | ------------------------------------ | ------------- | -------------------------- |
+| busquets | MikroTik hAP ax³                    | router, DHCP, wifi                   | 192.168.10.1  | ISP (?), kroos ether8      |
+| xavi     | MikroTik CRS310-8G+2S+              | switch                               | 192.168.10.8  | kroos                      |
+| kroos    | MikroTik CRS310-8G+2S+              | switch                               | 192.168.10.6  | busquets, xavi             |
+| M5-01    | GMKtec NucBox M5 Ultra              | private cloud + Kubernetes           | 192.168.60.11 | xavi ether1 + ether2       |
+| M5-02    | GMKtec NucBox M5 Ultra              | private cloud + Kubernetes           | 192.168.60.12 | xavi ether3 + ether4       |
+| M5-03    | GMKtec NucBox M5 Ultra              | private cloud + Kubernetes           | 192.168.60.13 | xavi ether5 + ether6       |
+| JK-01    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-01      | 192.168.10.21 | kroos ether3               |
+| JK-02    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-02      | 192.168.10.22 | kroos ether4               |
+| JK-03    | JetKVM + DC Power Control Extension | KVM over IP and power for M5-03      | 192.168.10.23 | kroos ether5               |
+| PiG      | Raspberry Pi 3 Model B+             | AdGuard Home, DNS for the whole home | 192.168.20.53 | kroos ether2               |
+| ?        | Synology DS920+                     | NAS                                  | 192.168.20.55 | xavi ether7 (1 of 2 ports) |
+| --       | LogiLink PDU9C03                    | PDU                                  | --            | --                         |
+| sos      | gaming PC                           | gaming (SteamOS)                     | DHCP, VLAN 15 | kroos ether7               |
+| ? (x3)   | docking station ?                   | laptop docks                         | DHCP, VLAN 50 | one of them: kroos ether6  |
 
 Switch ports and patch panel: [../network/README.md](../network/README.md#port-assignments).
 

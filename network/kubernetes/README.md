@@ -22,8 +22,8 @@ A pod `/16` with the usual `/24` per node is enough for 256 nodes.
   ClusterMesh, pod CIDRs announced via BGP, a VPN into the pod network) needs
   pod CIDRs that don't overlap. Picking them now costs nothing. Changing the
   pod CIDR of a running cluster means rebuilding it.
-- **Outside the LAN.** The LAN is `192.168.0.0/24`, and later VLANs will most
-  likely take more of `192.168.0.0/16`.
+- **Outside the LAN.** The homelab's networks are `192.168.<VLAN-ID>.0/24`
+  (see [../ip-plan](../ip-plan/README.md)).
 - **Away from every default.** That makes a forgotten setting easy to spot:
   anything outside `10.2x` is a default nobody chose.
 
