@@ -52,7 +52,8 @@ certificate and turns on the API over TLS.
 | `inventory/group_vars/all/network.yml`        | the IP plan as data: VLANs and WireGuard networks              |
 | `inventory/group_vars/all/secrets.sops.yaml`  | secrets, encrypted (`sops edit ...`)                           |
 | `inventory/group_vars/all/acme.sops.yaml`     | Let's Encrypt account key, encrypted                           |
-| `inventory/group_vars/mikrotik.yml`           | how Ansible reaches the MikroTiks (SSH and API), admin networks |
+| `inventory/group_vars/mikrotik.yml`           | how Ansible reaches the MikroTiks (SSH and API), admin networks, services |
+| `inventory/host_vars/busquets.yml`            | busquets' transition gateways and DHCP networks                |
 | `playbooks/`                                  | one playbook per job                                           |
 
 ## Secrets
@@ -71,6 +72,7 @@ certificate and turns on the API over TLS.
 | `playbooks/check.yml` | can Ansible decrypt the secrets, and are they all set? |
 | `playbooks/dns.yml`   | A records `<name>.lab.christianhuth.dev` at Cloudflare for every device with an address; removes stale ones under `lab` |
 | `playbooks/mikrotik-certs.yml` | Let's Encrypt certificates for the MikroTiks (DNS-01 at Cloudflare, upload over SSH), for WebFig and the API; renews 30 days before expiry |
+| `playbooks/mikrotik.yml` | over the API: identity, IPv6 off, services, the `ansible` user's networks; on busquets the transition gateways, a DHCP network for `192.168.10.0/24` and fixed leases for the JetKVMs |
 
 ```bash
 ansible-playbook ansible/playbooks/check.yml

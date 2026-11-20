@@ -1,0 +1,20 @@
+# Until the VLANs exist, busquets carries the gateways of the networks whose
+# devices already use their final address, on its flat LAN bridge (see
+# network/ip-plan). They move onto VLAN interfaces later.
+routeros_transition_addresses:
+  - address: 192.168.60.1/24
+    interface: bridge
+    comment: lab-infra gateway, until VLAN 60
+  - address: 192.168.10.1/24
+    interface: bridge
+    comment: management gateway for the JetKVMs, until VLAN 10
+
+# busquets' DHCP server on the bridge. Besides its own pool it hands out the
+# fixed leases of the JetKVMs (group kvms) in 192.168.10.0/24, for which it
+# needs a network entry.
+routeros_dhcp_server: defconf
+routeros_dhcp_networks:
+  - address: 192.168.10.0/24
+    gateway: 192.168.10.1
+    dns-server: "{{ dns_server }}"
+    comment: management (JetKVMs), until VLAN 10

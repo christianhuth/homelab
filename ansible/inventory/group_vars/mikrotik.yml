@@ -21,6 +21,20 @@ ansible_python_interpreter: "{{ ansible_playbook_python }}"
 routeros_api_host: "{{ inventory_hostname }}.{{ lab_domain }}"
 routeros_api_user: ansible
 
-# Networks that may reach SSH, the API, WinBox and WebFig. Becomes the admin
-# VLAN and the WireGuard admin network once those exist.
-routeros_admin_networks: 192.168.0.0/24
+# Networks that may reach SSH, the API, WinBox and WebFig, and from which the
+# user "ansible" may log in. Becomes the admin VLAN and the WireGuard admin
+# network once those exist.
+routeros_admin_networks:
+  - 192.168.0.0/24
+
+# Services on every MikroTik (playbooks/mikrotik.yml). WebFig only over HTTPS,
+# with the Let's Encrypt certificate from playbooks/mikrotik-certs.yml.
+routeros_services:
+  - { name: api-ssl, disabled: false, address: "{{ routeros_admin_networks | join(',') }}" }
+  - { name: ssh, disabled: false, address: "{{ routeros_admin_networks | join(',') }}" }
+  - { name: winbox, disabled: false, address: "{{ routeros_admin_networks | join(',') }}" }
+  - { name: www-ssl, disabled: false, address: "{{ routeros_admin_networks | join(',') }}" }
+  - { name: api, disabled: true }
+  - { name: ftp, disabled: true }
+  - { name: telnet, disabled: true }
+  - { name: www, disabled: true }

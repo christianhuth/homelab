@@ -1,0 +1,77 @@
+# Configures the MikroTiks over the RouterOS API, with TLS and the certificate
+# checked against the device's name. Needs the certificates from
+# mikrotik-certs.yml first.
+#
+# Only what is listed here is managed; everything else on the devices stays as
+# it is (api_modify's default handle_absent_entries: ignore).
+- name: MikroTiks
+  hosts: mikrotik
+  connection: local
+  gather_facts: false
+  module_defaults:
+    group/community.routeros.api:
+      hostname: "{{ routeros_api_host }}"
+      username: "{{ routeros_api_user }}"
+      password: "{{ routeros_ansible_passwords[inventory_hostname] }}"
+      tls: true
+      validate_certs: true
+      validate_cert_hostname: true
+  tasks:
+    # Some fields depend on the RouterOS version, e.g. a service's allowed
+    # networks: "address" before 7.24, "available-from" since.
+    - name: Read the RouterOS version
+      community.routeros.api_facts:
+        gather_subset:
+          - default
+
+    - name: Name the device after its inventory name
+      community.routeros.api_modify:
+        path: system identity
+        data:
+          - name: "{{ inventory_hostname }}"
+
+    - name: Turn IPv6 off
+      community.routeros.api_modify:
+        path: ipv6 settings
+        data:
+          - disable-ipv6: true
+
+    - name: Services
+      community.routeros.api_modify:
+        path: ip service
+        data: >-
+          {{ routeros_services
+             | community.general.replace_keys(target=[{'before': 'address', 'after': 'available-from'}])
+             if ansible_net_version.split(' ') | first is version('7.24', '>=')
+             else routeros_services }}
+
+    - name: Let the user ansible in from the admin networks only
+      community.routeros.api_modify:
+        path: user
+        data:
+          - name: ansible
+            group: full
+            address: "{{ routeros_admin_networks | join(',') }}"
+
+    - name: Gateways of networks whose devices already use their final address
+      community.routeros.api_modify:
+        path: ip address
+        data: "{{ routeros_transition_addresses }}"
+      when: routeros_transition_addresses is defined
+
+    - name: DHCP networks besides the pool's own
+      community.routeros.api_modify:
+        path: ip dhcp-server network
+        data: "{{ routeros_dhcp_networks }}"
+      when: routeros_dhcp_networks is defined
+
+    - name: Fixed DHCP leases for the JetKVMs
+      community.routeros.api_modify:
+        path: ip dhcp-server lease
+        data:
+          - server: "{{ routeros_dhcp_server }}"
+            address: "{{ hostvars[item].ansible_host }}"
+            mac-address: "{{ hostvars[item].mac }}"
+            comment: "{{ item }}"
+      loop: "{{ groups['kvms'] }}"
+      when: routeros_dhcp_server is defined

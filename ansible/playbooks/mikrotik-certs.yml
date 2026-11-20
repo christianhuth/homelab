@@ -116,34 +116,89 @@
             data: "{{ order }}"
           delegate_to: localhost
 
-        - name: Pack certificate, chain and key for the upload (PKCS#12)
+        # The certificate and its key go up as a PKCS#12 bundle, the
+        # intermediates as a separate PEM file. Importing both from one bundle
+        # with name= gives all of them the same name, and the services may
+        # then pick an intermediate, which has no key. Imported without a
+        # name, RouterOS calls the intermediates <file>_0, <file>_1, ...
+        - name: Pack certificate and key for the upload (PKCS#12)
           community.crypto.openssl_pkcs12:
             path: "{{ tmp.path }}/{{ cert_name }}.p12"
             certificate_path: "{{ tmp.path }}/cert.pem"
-            other_certificates: "{{ tmp.path }}/chain.pem"
-            other_certificates_parse_all: true
             privatekey_path: "{{ tmp.path }}/key.pem"
             friendly_name: "{{ cert_name }}"
             passphrase: "{{ p12_passphrase }}"
           delegate_to: localhost
 
-        - name: Upload it
+        - name: Upload certificate with key, and the intermediates
           ansible.netcommon.net_put:
-            src: "{{ tmp.path }}/{{ cert_name }}.p12"
-            dest: "{{ cert_name }}.p12"
+            src: "{{ tmp.path }}/{{ item.src }}"
+            dest: "{{ item.dest }}"
             protocol: sftp
+          loop:
+            - { src: "{{ cert_name }}.p12", dest: "{{ cert_name }}.p12" }
+            - { src: chain.pem, dest: "{{ cert_name }}-chain.pem" }
+          loop_control:
+            label: "{{ item.dest }}"
 
-        - name: Import it, use it for WebFig and the API, drop older certificates
+        - name: Import the certificate with its key
           community.routeros.command:
             commands:
               - /certificate import name={{ cert_name }} file-name={{ cert_name }}.p12 passphrase="{{ p12_passphrase }}"
-              - /file remove {{ cert_name }}.p12
+          register: import_cert
+          # Hides the passphrase, and with it RouterOS's answer; so check that
+          # answer here instead of reading it.
+          failed_when: >-
+            import_cert.stdout[0] is not search('certificates-imported: 1')
+            or import_cert.stdout[0] is not search('private-keys-imported: 1')
+          no_log: true
+
+        # Old certificates go before the intermediates come in, so RouterOS
+        # never sees an intermediate it already has.
+        - name: Use it for WebFig and the API, swap the intermediates, remove the uploads
+          community.routeros.command:
+            commands:
               - /ip service set www-ssl certificate={{ cert_name }}
-              - /ip service set api-ssl certificate={{ cert_name }} address={{ routeros_admin_networks }} disabled=no
-              - /certificate remove [find where name~"^letsencrypt-" and !(name~"^{{ cert_name }}")]
-          no_log: true # the passphrase
+              - /ip service set api-ssl certificate={{ cert_name }} address={{ routeros_admin_networks | join(',') }} disabled=no
+              - /certificate remove [find where name~"^letsencrypt-" and name!="{{ cert_name }}"]
+              - /certificate import file-name={{ cert_name }}-chain.pem passphrase=""
+              - /file remove [find where name~"^{{ cert_name }}"]
+              - /certificate print terse where name~"^{{ cert_name }}"
+          register: install
+          failed_when: >-
+            install.stdout | select('search', 'failure:|bad command|syntax error|no such item|expected end|invalid value')
+            | list | length > 0
+            or install.stdout[3] is not search('certificates-imported: [1-9]')
+
+        - name: Show the certificates now on the device
+          ansible.builtin.debug:
+            var: install.stdout_lines[5]
+
+        - name: Check that the API serves the new certificate, and that it validates
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python }}"
+              - -c
+              - |
+                import socket, ssl, sys
+                host = sys.argv[1]
+                ctx = ssl.create_default_context()
+                with socket.create_connection((host, 8729), timeout=10) as raw:
+                    with ctx.wrap_socket(raw, server_hostname=host) as tls:
+                        print(tls.version(), tls.getpeercert()["notAfter"])
+              - "{{ cert_fqdn }}"
+          delegate_to: localhost
+          changed_when: false
+          when: not acme_staging | bool # the staging CA is not trusted
 
       always:
+        - name: Remove uploads an interrupted run may have left on the device
+          community.routeros.command:
+            commands:
+              - /file remove [find where name~"^letsencrypt-"]
+          changed_when: false
+          when: tmp.path is defined
+
         - name: Remove the DNS-01 challenge
           community.general.cloudflare_dns:
             api_token: "{{ cloudflare_api_token }}"
