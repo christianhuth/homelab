@@ -1,0 +1,26 @@
+# How Ansible reaches the MikroTiks:
+# - over SSH (network_cli), for what the API can't do, such as uploading the
+#   certificate (playbooks/mikrotik-certs.yml);
+# - over the RouterOS API with TLS for everything else. It connects by name
+#   (routeros_api_host), so the Let's Encrypt certificate can be checked.
+# Both log in as the user "ansible", which is created once by hand (see
+# ../../README.md).
+
+# SSH. "+cet512w" is a RouterOS login option: no colours, no terminal
+# detection, no line wrapping before 512 characters.
+ansible_user: ansible+cet512w
+# Every device has its own password (routeros_ansible_passwords in the
+# secrets), so a compromised device can't reuse the one it sees when Ansible
+# logs in on the others.
+ansible_password: "{{ routeros_ansible_passwords[inventory_hostname] }}"
+ansible_network_os: community.routeros.routeros
+
+# The API modules run on this machine and need the dev shell's Python, which
+# has librouteros.
+ansible_python_interpreter: "{{ ansible_playbook_python }}"
+routeros_api_host: "{{ inventory_hostname }}.{{ lab_domain }}"
+routeros_api_user: ansible
+
+# Networks that may reach SSH, the API, WinBox and WebFig. Becomes the admin
+# VLAN and the WireGuard admin network once those exist.
+routeros_admin_networks: 192.168.0.0/24

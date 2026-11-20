@@ -1,4 +1,6 @@
-lab_domain: lab.christianhuth.de
+# The Cloudflare zone; the lab's records live under lab in it.
+dns_zone: christianhuth.dev
+lab_domain: lab.{{ dns_zone }}
 
 # PiG. Moves to 192.168.20.53 once VLAN 20 exists.
 dns_server: 192.168.0.53

@@ -1,6 +1,8 @@
 # Installed into collections/, which is not in git:
 #   ansible-galaxy collection install -r requirements.yml
 collections:
+  - name: community.crypto # Let's Encrypt certificates
+    version: 3.5.1
   - name: community.general # cloudflare_dns
     version: 14.0.1
   - name: community.routeros # the MikroTiks, through the RouterOS API

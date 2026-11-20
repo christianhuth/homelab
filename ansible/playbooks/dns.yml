@@ -1,0 +1,62 @@
+# A records at Cloudflare for every device in the inventory that has an
+# address: <name>.lab.christianhuth.dev -> ansible_host. A records under lab
+# that no longer belong to a device get removed. The rest of the zone, and any
+# TXT record (such as Let's Encrypt's challenges), stays untouched.
+#
+# See what would change first:  ansible-playbook ansible/playbooks/dns.yml --check
+- name: DNS records at Cloudflare
+  hosts: localhost
+  gather_facts: false
+  vars:
+    cloudflare_api: https://api.cloudflare.com/client/v4
+    # Devices that get a record: everything in the inventory with an address.
+    lab_hosts: >-
+      {{ groups['all'] | map('extract', hostvars)
+         | selectattr('ansible_host', 'defined')
+         | map(attribute='inventory_hostname') | list }}
+    lab_names: "{{ lab_hosts | map('regex_replace', '$', '.' ~ lab_domain) | list }}"
+  tasks:
+    - name: Create or update the records
+      community.general.cloudflare_dns:
+        api_token: "{{ cloudflare_api_token }}"
+        zone: "{{ dns_zone }}"
+        record: "{{ item }}.{{ lab_domain }}"
+        type: A
+        value: "{{ hostvars[item].ansible_host }}"
+        proxied: false # the proxy doesn't work with private IPs
+        solo: true # no other A record for this name
+      loop: "{{ lab_hosts }}"
+      loop_control:
+        label: "{{ item }}.{{ lab_domain }} -> {{ hostvars[item].ansible_host }}"
+
+    # The API calls carry the token in a header; no_log keeps it out of the
+    # output even with -v. They only read, so they also run with --check.
+    - name: Look up the zone
+      ansible.builtin.uri:
+        url: "{{ cloudflare_api }}/zones?name={{ dns_zone }}"
+        headers:
+          Authorization: "Bearer {{ cloudflare_api_token }}"
+      register: zone
+      check_mode: false
+      no_log: true
+
+    - name: List the A records in the zone
+      ansible.builtin.uri:
+        url: "{{ cloudflare_api }}/zones/{{ zone.json.result[0].id }}/dns_records?type=A&per_page=100"
+        headers:
+          Authorization: "Bearer {{ cloudflare_api_token }}"
+      register: a_records
+      check_mode: false
+      no_log: true
+
+    - name: Remove A records under lab that belong to no device
+      community.general.cloudflare_dns:
+        api_token: "{{ cloudflare_api_token }}"
+        zone: "{{ dns_zone }}"
+        record: "{{ item }}"
+        type: A
+        state: absent
+      loop: >-
+        {{ a_records.json.result | map(attribute='name')
+           | select('search', ('.' ~ lab_domain) | regex_escape ~ '$')
+           | reject('in', lab_names) | list }}

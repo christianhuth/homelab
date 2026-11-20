@@ -9,9 +9,9 @@
   gather_facts: false
   vars:
     secret_names:
+      - acme_account_key
       - cloudflare_api_token
       - proxmox_root_password
-      - routeros_ansible_password
   tasks:
     - name: Collect the secrets that are not set or not decrypted
       ansible.builtin.set_fact:
@@ -21,10 +21,18 @@
       when: value in ['', 'CHANGE_ME'] or value is match('ENC\\[')
       loop: "{{ secret_names }}"
 
+    - name: Collect the MikroTiks without a password of their own
+      ansible.builtin.set_fact:
+        unset_secrets: "{{ unset_secrets | default([]) + ['routeros_ansible_passwords.' ~ item] }}"
+      vars:
+        value: "{{ (routeros_ansible_passwords | default({}))[item] | default('') }}"
+      when: value in ['', 'CHANGE_ME'] or value is match('ENC\\[')
+      loop: "{{ groups['mikrotik'] }}"
+
     - name: All secrets are set
       ansible.builtin.assert:
         that: unset_secrets | default([]) | length == 0
         fail_msg: >-
           Not set or not decrypted: {{ unset_secrets | default([]) | join(', ') }}.
           Fill them in with: sops edit ansible/inventory/group_vars/all/secrets.sops.yaml
-        success_msg: All {{ secret_names | length }} secrets are set.
+        success_msg: All secrets are set.

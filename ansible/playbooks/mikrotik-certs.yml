@@ -1,0 +1,163 @@
+# Let's Encrypt certificates for the MikroTiks, used by WebFig (www-ssl) and
+# the API (api-ssl). Ansible gets them through the DNS-01 challenge at
+# Cloudflare, so nothing has to be reachable from the internet, and uploads
+# them over SSH. SSH doesn't depend on the certificate, so an expired one never
+# locks Ansible out.
+#
+# A device gets a new certificate when the API serves none, one for another
+# name, one from the other CA (staging/production), or one that expires within
+# acme_renew_days. Otherwise this playbook changes nothing.
+#
+# Try it against Let's Encrypt's staging CA first:
+#   ansible-playbook ansible/playbooks/mikrotik-certs.yml -e acme_staging=true
+- name: Let's Encrypt certificates for the MikroTiks
+  hosts: mikrotik
+  connection: ansible.netcommon.network_cli
+  gather_facts: false
+  vars:
+    acme_staging: false
+    acme_directory: >-
+      {{ 'https://acme-staging-v02.api.letsencrypt.org/directory' if acme_staging | bool
+         else 'https://acme-v02.api.letsencrypt.org/directory' }}
+    acme_issuer: "{{ \"(STAGING) Let's Encrypt\" if acme_staging | bool else \"Let's Encrypt\" }}"
+    acme_renew_days: 30
+    cert_fqdn: "{{ inventory_hostname }}.{{ lab_domain }}"
+  tasks:
+    - name: Read the certificate the API serves today
+      community.crypto.get_certificate:
+        host: "{{ ansible_host }}"
+        port: 8729
+        server_name: "{{ cert_fqdn }}"
+      delegate_to: localhost
+      register: current
+      failed_when: false # no certificate yet: the API refuses the handshake
+
+    - name: Look into that certificate
+      community.crypto.x509_certificate_info:
+        content: "{{ current.cert }}"
+        valid_at:
+          renewal: "+{{ acme_renew_days }}d"
+      delegate_to: localhost
+      register: current_info
+      when: current.cert is defined
+
+    - name: Decide whether the device needs a new certificate
+      ansible.builtin.set_fact:
+        cert_needed: >-
+          {{ current.cert is not defined
+             or not current_info.valid_at.renewal
+             or ('DNS:' ~ cert_fqdn) not in current_info.subject_alt_name | default([])
+             or current_info.issuer.organizationName | default('') != acme_issuer }}
+
+    - name: Get and install a new certificate
+      when: cert_needed | bool
+      block:
+        - name: Name the certificate and pick a passphrase for the upload
+          ansible.builtin.set_fact:
+            cert_name: letsencrypt-{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}
+            p12_passphrase: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}"
+          no_log: true
+
+        - name: Create a temporary directory
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: .mikrotik-cert
+          delegate_to: localhost
+          register: tmp
+
+        - name: Create the private key
+          community.crypto.openssl_privatekey:
+            path: "{{ tmp.path }}/key.pem"
+            type: RSA
+            size: 2048
+          delegate_to: localhost
+
+        - name: Create the certificate signing request
+          community.crypto.openssl_csr:
+            path: "{{ tmp.path }}/csr.pem"
+            privatekey_path: "{{ tmp.path }}/key.pem"
+            common_name: "{{ cert_fqdn }}"
+            subject_alt_name:
+              - DNS:{{ cert_fqdn }}
+          delegate_to: localhost
+
+        - name: Order the certificate
+          community.crypto.acme_certificate: &acme
+            acme_directory: "{{ acme_directory }}"
+            acme_version: 2
+            account_key_content: "{{ acme_account_key }}"
+            terms_agreed: true
+            challenge: dns-01
+            csr: "{{ tmp.path }}/csr.pem"
+            dest: "{{ tmp.path }}/cert.pem"
+            chain_dest: "{{ tmp.path }}/chain.pem"
+          delegate_to: localhost
+          register: order
+
+        - name: Publish the DNS-01 challenge
+          community.general.cloudflare_dns:
+            api_token: "{{ cloudflare_api_token }}"
+            zone: "{{ dns_zone }}"
+            record: "{{ item.key }}"
+            type: TXT
+            value: "{{ item.value | first }}"
+          loop: "{{ order.challenge_data_dns | default({}) | dict2items }}"
+          delegate_to: localhost
+
+        - name: Give Cloudflare a moment to publish the challenge
+          ansible.builtin.wait_for:
+            timeout: 10
+          delegate_to: localhost
+          when: order.challenge_data_dns | default({}) | length > 0
+
+        - name: Let Let's Encrypt check the challenge and issue the certificate
+          community.crypto.acme_certificate:
+            <<: *acme
+            data: "{{ order }}"
+          delegate_to: localhost
+
+        - name: Pack certificate, chain and key for the upload (PKCS#12)
+          community.crypto.openssl_pkcs12:
+            path: "{{ tmp.path }}/{{ cert_name }}.p12"
+            certificate_path: "{{ tmp.path }}/cert.pem"
+            other_certificates: "{{ tmp.path }}/chain.pem"
+            other_certificates_parse_all: true
+            privatekey_path: "{{ tmp.path }}/key.pem"
+            friendly_name: "{{ cert_name }}"
+            passphrase: "{{ p12_passphrase }}"
+          delegate_to: localhost
+
+        - name: Upload it
+          ansible.netcommon.net_put:
+            src: "{{ tmp.path }}/{{ cert_name }}.p12"
+            dest: "{{ cert_name }}.p12"
+            protocol: sftp
+
+        - name: Import it, use it for WebFig and the API, drop older certificates
+          community.routeros.command:
+            commands:
+              - /certificate import name={{ cert_name }} file-name={{ cert_name }}.p12 passphrase="{{ p12_passphrase }}"
+              - /file remove {{ cert_name }}.p12
+              - /ip service set www-ssl certificate={{ cert_name }}
+              - /ip service set api-ssl certificate={{ cert_name }} address={{ routeros_admin_networks }} disabled=no
+              - /certificate remove [find where name~"^letsencrypt-" and !(name~"^{{ cert_name }}")]
+          no_log: true # the passphrase
+
+      always:
+        - name: Remove the DNS-01 challenge
+          community.general.cloudflare_dns:
+            api_token: "{{ cloudflare_api_token }}"
+            zone: "{{ dns_zone }}"
+            record: "{{ item.key }}"
+            type: TXT
+            state: absent
+          loop: "{{ order.challenge_data_dns | default({}) | dict2items }}"
+          delegate_to: localhost
+          when: order is defined
+
+        - name: Delete the temporary directory, with the private key in it
+          ansible.builtin.file:
+            path: "{{ tmp.path }}"
+            state: absent
+          delegate_to: localhost
+          when: tmp.path is defined
