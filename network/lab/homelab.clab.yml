@@ -2,9 +2,11 @@
 # when starting it any other way (e.g. the VSCodium extension), run
 # ./lab.sh render first -- the MikroTiks boot from rendered/. See README.md.
 #
-#   isp ── busquets ── xavi ── kroos ── client
-#                       ├── minipc1..3 (2 ports each)
-#                       └── adguard (192.168.0.53)
+#   isp ── busquets ── kroos ── xavi ── minipc1..3 (2 ports each)
+#                        ├── adguard (192.168.0.53)
+#                        └── client
+#
+# The links follow the real cabling (../README.md, "Port assignments").
 #
 # Port naming: on the MikroTik nodes "ethN" is the Nth port of the REAL device,
 # because render.awk renames the CHR interfaces to the real names:
@@ -122,7 +124,7 @@ topology:
       kind: linux
       exec: *dhcp-client-2ports
 
-    # Stands in for everything else plugged into kroos.
+    # Sits where the desktop PC is (kroos ether7) and stands in for every client.
     client:
       kind: linux
       exec:
@@ -135,8 +137,8 @@ topology:
 
   links:
     - endpoints: ["isp:eth1", "busquets:eth1"]    # WAN: busquets ether1
-    - endpoints: ["busquets:eth2", "xavi:eth7"]   # busquets ether2 (assumed) - xavi ether7
-    - endpoints: ["xavi:eth8", "kroos:eth1"]      # xavi ether8 - kroos ether1
+    - endpoints: ["busquets:eth2", "kroos:eth8"]  # busquets ether2 (assumed) - kroos ether8
+    - endpoints: ["kroos:eth1", "xavi:eth8"]      # kroos ether1 - xavi ether8
 
     - endpoints: ["minipc1:eth1", "xavi:eth1"]
     - endpoints: ["minipc1:eth2", "xavi:eth2"]
@@ -144,9 +146,9 @@ topology:
     - endpoints: ["minipc2:eth2", "xavi:eth4"]
     - endpoints: ["minipc3:eth1", "xavi:eth5"]
     - endpoints: ["minipc3:eth2", "xavi:eth6"]
-    - endpoints: ["adguard:eth1", "xavi:eth9"]    # sfp-sfpplus1 (assumed)
 
-    - endpoints: ["client:eth1", "kroos:eth2"]
+    - endpoints: ["adguard:eth1", "kroos:eth2"]
+    - endpoints: ["client:eth1", "kroos:eth7"]
 
     # vrnetlab only creates CHR ports up to the highest one in use. A dummy on
     # each device's last port makes all of the real device's ports exist.

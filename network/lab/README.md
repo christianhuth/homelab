@@ -5,11 +5,15 @@ out RouterOS configs (VLANs, DNS, routing, firewall) before they go onto the
 real devices.
 
 ```
-isp ── busquets ── xavi ── kroos ── client
-        (hAP ax³)   │ (CRS310) (CRS310)
-                    ├── minipc1..3   (xavi ether1-6, two ports each)
-                    └── adguard      (xavi sfp-sfpplus1, 192.168.0.53)
+isp ── busquets ── kroos ── xavi ── minipc1..3   (xavi ether1-6, two ports each)
+       (hAP ax³)   (CRS310) (CRS310)
+                     │
+                     ├── adguard   (kroos ether2, 192.168.0.53)
+                     └── client    (kroos ether7, where the desktop PC is)
 ```
+
+The links follow the real cabling in [../README.md](../README.md#port-assignments).
+The NAS, the JetKVMs and the docking station are not part of the lab.
 
 | Node                  | What it is                                                                       |
 | --------------------- | -------------------------------------------------------------------------------- |
@@ -95,9 +99,7 @@ import there.
   `/export terse hide-sensitive file=busquets-baseline`, commit it as
   `../busquets-baseline.rsc` and point `CONFIGS[busquets]` at it. Then also fix
   the WAN: the real uplink type (DHCP/PPPoE/VLAN) may differ from the lab ISP.
-- busquets' port to xavi is **ether2**.
-- AdGuard is on xavi's **sfp-sfpplus1**.
-- The mini PCs sit on xavi ether1+2, 3+4, 5+6.
+- The cable from kroos ether8 goes into **ether2 on busquets** (busquets' end of that cable is not documented yet).
 
 ## Pitfalls already worked around (in `homelab.clab.yml`)
 
