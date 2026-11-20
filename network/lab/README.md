@@ -20,16 +20,14 @@ isp ── busquets ── xavi ── kroos ── client
 
 ## One-time setup
 
-1. containerlab comes from the nix-config (`home/containerlab.nix`).
-2. containerlab insists on the `ip_tables`/`ip6_tables` kernel modules being
-   loaded. That is the only thing that needs root:
-
-   ```bash
-   printf 'ip_tables\nip6_tables\n' | sudo tee /etc/modules-load.d/containerlab.conf
-   sudo modprobe -a ip_tables ip6_tables
-   ```
-
-3. Build the RouterOS image (downloads CHR from mikrotik.com, takes a minute or two):
+1. containerlab comes from the nix-config (`home/containerlab.nix`). There,
+   `containerlab` is a wrapper that asks for the sudo password itself -- don't
+   put `sudo` in front (sudo would not find it anyway: its `secure_path` does
+   not contain the Nix profile).
+2. It runs against the **rootful** Docker daemon (`/var/run/docker.sock`), the
+   same one the VSCodium extension uses -- not the rootless one ddev uses.
+3. Build the RouterOS image into that daemon (downloads CHR from mikrotik.com,
+   takes a minute or two):
 
    ```bash
    ./lab.sh image
@@ -38,10 +36,10 @@ isp ── busquets ── xavi ── kroos ── client
 ## Usage
 
 ```bash
-./lab.sh deploy           # render configs, start the lab from scratch (~1 min until the CHRs are up)
+./lab.sh deploy           # render configs, start the lab from scratch (~1 min until the CHRs are up; asks for sudo)
 ./lab.sh skipped          # config lines the CHRs did not accept -- check after every deploy
 ./lab.sh ssh xavi         # RouterOS CLI (also: ssh -p 2201/2202/2203 admin@localhost, password admin)
-docker exec -it clab-homelab-minipc1 sh   # a shell on a client
+docker --context default exec -it clab-homelab-minipc1 sh   # a shell on a client
 ./lab.sh destroy
 ```
 
@@ -52,13 +50,22 @@ The workflow for a config change: edit a copy of the export (e.g.
 test from the clients. Every deploy starts from a clean CHR, so what you test is
 exactly what the file says.
 
+**From the VSCodium extension:** it deploys `homelab.clab.yml` as it is and
+knows nothing about `lab.sh`, so it boots whatever is in `rendered/`. Run
+`./lab.sh render` first whenever a config or `CONFIGS` changed. `lab.sh` and the
+extension manage the same lab, so deploying in one and destroying in the other
+is fine.
+
+All published ports are bound to localhost only -- the routers' admin/admin
+and AdGuard's login are not reachable from the LAN.
+
 ## How it works
 
-**Rootless.** containerlab normally wants root and a rootful Docker. `lab.sh`
-runs it inside rootless Docker's user namespace instead, where it is root as far
-as the namespaces it creates are concerned. Consequence: the nodes' management
-IPs (172.20.20.x) are only reachable from inside that namespace, which is why
-SSH, Winbox and the AdGuard UI are published on localhost ports.
+**Root.** containerlab needs root to create the veth pairs and network
+namespaces that wire the nodes together, and a rootful Docker daemon to run
+them. The nodes' management addresses live on a Docker network Docker picks
+freely; nothing relies on them. SSH, Winbox and the AdGuard UI are published on
+localhost ports instead.
 
 **Port names.** vrnetlab reserves CHR's `ether1` for management.
 `render.awk` renames it to `mgmt` and renames the remaining ports to the real

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the homelab lab on rootless Docker. See README.md.
+# Runs the homelab lab. See README.md.
 #
 #   ./lab.sh image             build the RouterOS CHR image (once per RouterOS version)
 #   ./lab.sh deploy            render the configs and (re)start the lab from scratch
@@ -10,6 +10,11 @@
 #   ./lab.sh clab <args...>    any other containerlab command, e.g. "clab inspect"
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# containerlab runs as root against the rootful daemon -- the same one the
+# VSCodium extension uses -- so every docker call here has to go there too, not
+# to the rootless daemon that is the default context for ddev.
+export DOCKER_HOST=unix:///var/run/docker.sock
 
 ROUTEROS_VERSION=7.24.4
 VRNETLAB_REF=da55d7c # srl-labs/vrnetlab, 2026-10-03
@@ -24,12 +29,17 @@ declare -A CONFIGS=(
 
 TOPO=homelab.clab.yml
 declare -A SSH_PORT=([busquets]=2201 [xavi]=2202 [kroos]=2203)
+# Lab-only key, so "ssh" and "skipped" work without a password prompt and
+# without depending on what the agent holds (RouterOS rejects FIDO keys).
+LAB_KEY=.lab-ssh-key
 
 render() {
     rm -rf rendered
     mkdir -p rendered/adguard
-    # the keys in your agent are allowed in as admin, next to the password admin
-    ssh-add -L > rendered/ssh-keys 2>/dev/null || true
+    [[ -f $LAB_KEY ]] || ssh-keygen -q -t ed25519 -N "" -C homelab-lab -f "$LAB_KEY"
+    # allowed in as admin, next to the password admin: the lab key plus
+    # whatever your agent holds (for plain "ssh -p 220x admin@localhost")
+    { cat "$LAB_KEY.pub"; ssh-add -L 2>/dev/null || true; } > rendered/ssh-keys
     for node in "${!CONFIGS[@]}"; do
         awk -v keys=rendered/ssh-keys -f render.awk "${CONFIGS[$node]}" > "rendered/$node.rsc"
         echo "rendered/$node.rsc  <-  ${CONFIGS[$node]}"
@@ -37,26 +47,10 @@ render() {
     cp adguard/AdGuardHome.yaml rendered/adguard/
 }
 
-# containerlab wants root because it creates veth pairs and network namespaces.
-# Rootless Docker already runs in a user namespace where we ARE root, so run
-# containerlab in there -- the namespaces it creates are the ones dockerd lives
-# in. Two adjustments for that namespace:
-#   - /run/netns there is a copy owned by the real root, so bind a dir of ours
-#   - containerlab talks to the rootless socket
+# `containerlab` is the elevating wrapper from the nix-config (or upstream's
+# SUID install): it asks for the sudo password itself, so no sudo here.
 clab() {
-    if ! grep -q '^ip_tables ' /proc/modules || ! grep -q '^ip6_tables ' /proc/modules; then
-        echo "containerlab needs the ip_tables and ip6_tables kernel modules. Once, as root:" >&2
-        echo "  printf 'ip_tables\nip6_tables\n' | sudo tee /etc/modules-load.d/containerlab.conf" >&2
-        echo "  sudo modprobe -a ip_tables ip6_tables" >&2
-        exit 1
-    fi
-    local netns="$XDG_RUNTIME_DIR/containerlab-netns"
-    mkdir -p "$netns"
-    nsenter -U --preserve-credentials -m -n \
-        -t "$(cat "$XDG_RUNTIME_DIR/dockerd-rootless/child_pid")" --wd="$PWD" \
-        unshare -m sh -c 'mount --bind "$0" /run/netns && exec "$@"' "$netns" \
-        env DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock" \
-        "$(readlink -f "$(command -v containerlab)")" "$@"
+    containerlab "$@"
 }
 
 image() {
@@ -81,7 +75,8 @@ ros() { # ros <node> [command] -- via the published SSH port
     local node=$1
     shift
     [[ -n ${SSH_PORT[$node]:-} ]] || { echo "unknown MikroTik node: $node" >&2; exit 1; }
-    ssh -p "${SSH_PORT[$node]}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    ssh -p "${SSH_PORT[$node]}" -i "$LAB_KEY" -o IdentitiesOnly=yes \
+        -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
         -o LogLevel=ERROR admin@localhost "$@"
 }
 

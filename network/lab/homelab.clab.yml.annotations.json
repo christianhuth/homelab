@@ -1,0 +1,110 @@
+{
+  "freeTextAnnotations": [],
+  "freeShapeAnnotations": [],
+  "trafficRateAnnotations": [],
+  "groupStyleAnnotations": [],
+  "networkNodeAnnotations": [
+    {
+      "id": "dummy0",
+      "type": "dummy",
+      "label": "dummy0",
+      "position": {
+        "x": 120,
+        "y": 520
+      }
+    },
+    {
+      "id": "dummy1",
+      "type": "dummy",
+      "label": "dummy1",
+      "position": {
+        "x": 300,
+        "y": 460
+      }
+    },
+    {
+      "id": "dummy2",
+      "type": "dummy",
+      "label": "dummy2",
+      "position": {
+        "x": 440,
+        "y": 320
+      }
+    }
+  ],
+  "nodeAnnotations": [
+    {
+      "id": "busquets",
+      "position": {
+        "x": 220,
+        "y": 400
+      }
+    },
+    {
+      "id": "xavi",
+      "position": {
+        "x": 360,
+        "y": 280
+      }
+    },
+    {
+      "id": "kroos",
+      "position": {
+        "x": 480,
+        "y": 140
+      }
+    },
+    {
+      "id": "isp",
+      "position": {
+        "x": 240,
+        "y": 580
+      }
+    },
+    {
+      "id": "adguard",
+      "position": {
+        "x": 500,
+        "y": 420
+      }
+    },
+    {
+      "id": "adguard-app",
+      "position": {
+        "x": 1040,
+        "y": 240
+      }
+    },
+    {
+      "id": "minipc1",
+      "position": {
+        "x": 400,
+        "y": 440
+      }
+    },
+    {
+      "id": "minipc2",
+      "position": {
+        "x": 520,
+        "y": 240
+      }
+    },
+    {
+      "id": "minipc3",
+      "position": {
+        "x": 540,
+        "y": 340
+      }
+    },
+    {
+      "id": "client",
+      "position": {
+        "x": 660,
+        "y": 180
+      }
+    }
+  ],
+  "edgeAnnotations": [],
+  "aliasEndpointAnnotations": [],
+  "viewerSettings": {}
+}

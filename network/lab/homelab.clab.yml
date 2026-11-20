@@ -1,5 +1,6 @@
-# The homelab network as a containerlab topology. Start it with ./lab.sh deploy,
-# not with containerlab directly -- see README.md.
+# The homelab network as a containerlab topology. Start it with ./lab.sh deploy;
+# when starting it any other way (e.g. the VSCodium extension), run
+# ./lab.sh render first -- the MikroTiks boot from rendered/. See README.md.
 #
 #   isp ── busquets ── xavi ── kroos ── client
 #                       ├── minipc1..3 (2 ports each)
@@ -16,10 +17,23 @@
 
 name: homelab
 
+# Let Docker pick free subnets instead of containerlab's fixed 172.20.20.0/24,
+# which collides with other Docker networks (kind's takes 172.20.0.0/16).
+# Nothing in the lab relies on the management addresses.
+mgmt:
+  network: clab-homelab
+  ipv4-subnet: auto
+  ipv6-subnet: auto
+
 topology:
   kinds:
     mikrotik_ros:
       image: vrnetlab/mikrotik_routeros:7.24.4
+      # vrnetlab DNATs SSH/Winbox from the container's eth0 to the VM, which
+      # needs forwarding in the container. New namespaces copy the host's
+      # value, and that is 0 unless something on the host happens to set it.
+      sysctls:
+        net.ipv4.ip_forward: 1
     linux:
       image: ghcr.io/hellt/network-multitool
 
@@ -29,15 +43,15 @@ topology:
     busquets:
       kind: mikrotik_ros
       startup-config: rendered/busquets.rsc
-      ports: ["2201:22", "8201:8291"]
+      ports: ["127.0.0.1:2201:22", "127.0.0.1:8201:8291"]
     xavi:
       kind: mikrotik_ros
       startup-config: rendered/xavi.rsc
-      ports: ["2202:22", "8202:8291"]
+      ports: ["127.0.0.1:2202:22", "127.0.0.1:8202:8291"]
     kroos:
       kind: mikrotik_ros
       startup-config: rendered/kroos.rsc
-      ports: ["2203:22", "8203:8291"]
+      ports: ["127.0.0.1:2203:22", "127.0.0.1:8203:8291"]
 
     # --- Upstream ----------------------------------------------------------
     # Plays the ISP: DHCP on the line to busquets, NAT out to the real internet
@@ -71,7 +85,7 @@ topology:
     # README) -- AdGuard would send its IPv6 upstream queries into that hole.
     adguard:
       kind: linux
-      ports: ["8053:80"]
+      ports: ["127.0.0.1:8053:80"]
       sysctls:
         net.ipv6.conf.default.accept_ra: 0
       exec:
