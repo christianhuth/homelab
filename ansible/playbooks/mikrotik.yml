@@ -75,3 +75,28 @@
             comment: "{{ item }}"
       loop: "{{ groups['kvms'] }}"
       when: routeros_dhcp_server is defined
+
+    # A device that still holds a dynamic lease asks for its old address again,
+    # gets it, and never picks up its fixed lease. So dynamic leases of MACs
+    # that have a fixed lease here go away; the device then gets its fixed
+    # address at its next request (or right after a restart).
+    - name: Read the DHCP leases, dynamic ones included
+      community.routeros.api_info:
+        path: ip dhcp-server lease
+        include_dynamic: true
+        include_read_only: true
+      register: dhcp_leases
+      when: routeros_dhcp_server is defined
+
+    - name: Remove dynamic leases of devices that have a fixed one
+      community.routeros.api:
+        path: ip dhcp-server lease
+        remove: "{{ item['.id'] }}"
+      loop: >-
+        {{ dhcp_leases.result | selectattr('dynamic', 'defined') | selectattr('dynamic')
+           | selectattr('mac-address', 'in', fixed_macs) | list }}
+      loop_control:
+        label: "{{ item['mac-address'] }} ({{ item.address }})"
+      vars:
+        fixed_macs: "{{ groups['kvms'] | map('extract', hostvars, 'mac') | list }}"
+      when: routeros_dhcp_server is defined
