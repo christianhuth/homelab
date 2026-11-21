@@ -1,0 +1,122 @@
+# Used by ../mikrotik-update.yml for one device. Each part checks first and
+# only acts when needed, so a run that stopped halfway can simply be repeated.
+
+# check-for-updates only starts the query; the answer from MikroTik's update
+# server arrives a few seconds later in /system package update.
+- name: Ask the update channel for its newest version
+  community.routeros.command:
+    commands:
+      - /system package update check-for-updates once
+  changed_when: false
+  check_mode: false
+
+- name: Read the installed version and what the update channel offers
+  community.routeros.command:
+    commands:
+      - /system package update print
+  register: update_check
+  until: "update_check.stdout[0] is search('latest-version: *[0-9]')"
+  retries: 10
+  delay: 3
+  changed_when: false
+  check_mode: false
+
+- name: Note the versions
+  ansible.builtin.set_fact:
+    routeros_channel: "{{ update_check.stdout[0] | regex_search('channel: (\\S+)', '\\1') | default([''], true) | first }}"
+    routeros_installed: "{{ update_check.stdout[0] | regex_search('installed-version: (\\S+)', '\\1') | default([''], true) | first }}"
+    routeros_latest: "{{ update_check.stdout[0] | regex_search('latest-version: (\\S+)', '\\1') | default([''], true) | first }}"
+
+- name: Show what happens to RouterOS
+  ansible.builtin.debug:
+    msg: >-
+      RouterOS {{ routeros_installed }} -> {{ routeros_version }}{{ ' (nothing to do)' if routeros_installed == routeros_version }}
+
+- name: Update RouterOS
+  when:
+    - routeros_installed != routeros_version
+    - not ansible_check_mode
+  block:
+    - name: The update channel offers exactly the wanted version
+      ansible.builtin.assert:
+        that:
+          - routeros_channel == routeros_update_channel
+          - routeros_latest == routeros_version
+        fail_msg: >-
+          Channel "{{ routeros_channel }}" offers {{ routeros_latest }}, but routeros_version is
+          {{ routeros_version }} on channel "{{ routeros_update_channel }}". Adjust
+          routeros_version in group_vars/mikrotik.yml.
+
+    - name: Keep the current configuration on the device
+      community.routeros.command:
+        commands:
+          - /export file=before-update-{{ routeros_installed }}
+
+    - name: Download the new version
+      community.routeros.command:
+        commands:
+          - /system package update download
+      vars:
+        ansible_command_timeout: 600
+      register: download
+      failed_when: download.stdout[0] is not search('Downloaded')
+
+    - name: Restart into the new version
+      ansible.builtin.include_tasks: mikrotik-reboot.yml
+
+# The firmware follows RouterOS. Checked on every run, also when RouterOS was
+# already up to date, e.g. after a run that stopped before this point.
+- name: Read the RouterBOARD firmware and whether it upgrades itself
+  community.routeros.command:
+    commands:
+      - /system routerboard print
+      - /system routerboard settings print
+  register: routerboard
+  changed_when: false
+  check_mode: false
+
+- name: Note the firmware versions
+  ansible.builtin.set_fact:
+    firmware_current: "{{ routerboard.stdout[0] | regex_search('current-firmware: (\\S+)', '\\1') | default([''], true) | first }}"
+    firmware_upgrade: "{{ routerboard.stdout[0] | regex_search('upgrade-firmware: (\\S+)', '\\1') | default([''], true) | first }}"
+    firmware_auto_upgrade: "{{ routerboard.stdout[1] is search('auto-upgrade: yes') }}"
+
+- name: Show what happens to the firmware
+  ansible.builtin.debug:
+    msg: >-
+      {% if ansible_check_mode and routeros_installed != routeros_version -%}
+      Firmware: follows after the RouterOS update
+      {%- else -%}
+      Firmware {{ firmware_current }} -> {{ firmware_upgrade }}{{ ' (nothing to do)' if firmware_current == firmware_upgrade }}
+      {%- endif %}
+
+- name: Upgrade the firmware
+  when:
+    - firmware_current != firmware_upgrade
+    - not ansible_check_mode
+  block:
+    # With auto-upgrade=yes (the switches) RouterOS already wrote the new
+    # firmware during the restart; it only needs another restart.
+    - name: Write the new firmware
+      ansible.netcommon.cli_command:
+        command: /system routerboard upgrade
+        prompt: 'Do you really want to upgrade firmware\? \[y/n\]'
+        answer: y
+      when: not firmware_auto_upgrade | bool
+
+    - name: Restart into the new firmware
+      ansible.builtin.include_tasks: mikrotik-reboot.yml
+
+- name: Read the version again
+  community.routeros.command:
+    commands:
+      - /system package update print
+  register: update_check
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: The device runs the wanted version
+  ansible.builtin.set_fact:
+    routeros_installed: "{{ update_check.stdout[0] | regex_search('installed-version: (\\S+)', '\\1') | default([''], true) | first }}"
+  failed_when: routeros_installed != routeros_version
+  when: not ansible_check_mode

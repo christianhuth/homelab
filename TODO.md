@@ -27,12 +27,11 @@
       on the devices: renewal happens on the device, and there is no token on
       it. See the [feature request](https://forum.mikrotik.com/t/feature-request-letsencrypt-certs-via-dns-challenge/182634).
 
-- [ ] **RouterOS 7.25 on all MikroTiks.** busquets runs 7.23.1, xavi and kroos
-      7.24.4. Bring all three to the current stable version, busquets first:
-      `/export file=before-update`, `/system package update install`, then
-      `/system routerboard upgrade` and `/system reboot`. Afterwards build the
-      lab's CHR image ([network/lab](network/lab/README.md)) with the same
-      version.
+- [ ] **RouterOS 7.25.1 on all MikroTiks.** busquets runs 7.23.1, xavi and
+      kroos 7.24.4; `routeros_version` is 7.25.1. Run
+      `ansible-playbook ansible/playbooks/mikrotik-update.yml` (`--check`
+      first). Afterwards build the lab's CHR image
+      ([network/lab](network/lab/README.md)) with the same version.
 
 - [ ] **Check the results of `mikrotik.yml`.**
       - The JetKVMs have 192.168.10.21-.23. They get them when they renew

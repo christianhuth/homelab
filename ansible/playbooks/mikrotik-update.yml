@@ -1,0 +1,34 @@
+# Updates RouterOS and the RouterBOARD firmware on the MikroTiks to
+# routeros_version (group_vars/mikrotik.yml). The switches go first, one at a
+# time; the router only follows once both switches run that version. Each
+# device restarts once or twice, busquets' restarts take the internet down.
+#
+# Works over SSH with the IPs: while busquets restarts, PiG can't resolve any
+# names, and the API's certificates don't matter here either.
+#
+# What would happen:  ansible-playbook ansible/playbooks/mikrotik-update.yml --check
+- name: Update the switches
+  hosts: switches
+  connection: ansible.netcommon.network_cli
+  gather_facts: false
+  serial: 1
+  max_fail_percentage: 0
+  tasks:
+    - name: Update the device
+      ansible.builtin.import_tasks: tasks/mikrotik-update.yml
+
+- name: Update the router
+  hosts: routers
+  connection: ansible.netcommon.network_cli
+  gather_facts: false
+  tasks:
+    - name: Go on only when both switches run the new version
+      ansible.builtin.assert:
+        that: >-
+          groups['switches'] | map('extract', hostvars, 'routeros_installed')
+          | reject('equalto', routeros_version) | list | length == 0
+        fail_msg: Not every switch runs {{ routeros_version }}; the router stays as it is.
+      when: not ansible_check_mode
+
+    - name: Update the device
+      ansible.builtin.import_tasks: tasks/mikrotik-update.yml

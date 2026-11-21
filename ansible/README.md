@@ -73,6 +73,7 @@ certificate and turns on the API over TLS.
 | `playbooks/dns.yml`   | A records `<name>.lab.christianhuth.dev` at Cloudflare for every device with an address; removes stale ones under `lab` |
 | `playbooks/mikrotik-certs.yml` | Let's Encrypt certificates for the MikroTiks (DNS-01 at Cloudflare, upload over SSH), for WebFig and the API; renews 30 days before expiry |
 | `playbooks/mikrotik.yml` | over the API: identity, IPv6 off, services, the `ansible` user's networks; on busquets the transition gateways, a DHCP network for `192.168.10.0/24` and fixed leases for the JetKVMs |
+| `playbooks/mikrotik-update.yml` | RouterOS and RouterBOARD firmware to `routeros_version`, over SSH; switches first, one at a time, the router last |
 
 ```bash
 ansible-playbook ansible/playbooks/check.yml
@@ -80,4 +81,5 @@ ansible-playbook ansible/playbooks/dns.yml --check   # dry run: what would chang
 ansible-playbook ansible/playbooks/dns.yml
 ansible-playbook ansible/playbooks/mikrotik-certs.yml -e acme_staging=true   # test with the staging CA
 ansible-playbook ansible/playbooks/mikrotik-certs.yml
+ansible-playbook ansible/playbooks/mikrotik-update.yml --check   # which device would go to which version
 ```

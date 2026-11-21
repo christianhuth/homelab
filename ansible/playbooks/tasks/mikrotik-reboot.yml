@@ -1,0 +1,30 @@
+# Restarts a MikroTik and waits until it is reachable over SSH again.
+# Used by mikrotik-update.yml.
+
+- name: Restart the device
+  ansible.netcommon.cli_command:
+    command: /system reboot
+    prompt: 'Reboot, yes\? \[y/N\]'
+    answer: y
+  ignore_errors: true # the connection drops while the device goes down
+  ignore_unreachable: true
+
+- name: Wait until it is down
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: 22
+    state: stopped
+    timeout: 300
+  delegate_to: localhost
+
+- name: Wait until SSH is back
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: 22
+    state: started
+    delay: 10
+    timeout: 900
+  delegate_to: localhost
+
+- name: Open a fresh SSH connection
+  ansible.builtin.meta: reset_connection

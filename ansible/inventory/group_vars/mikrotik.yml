@@ -38,3 +38,9 @@ routeros_services:
   - { name: ftp, disabled: true }
   - { name: telnet, disabled: true }
   - { name: www, disabled: true }
+
+# RouterOS version for all MikroTiks (playbooks/mikrotik-update.yml). Raise it
+# to update. RouterOS installs whatever its update channel offers, so the
+# playbook only updates when the channel offers exactly this version.
+routeros_version: 7.25.1
+routeros_update_channel: stable
