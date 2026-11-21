@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 # to the rootless daemon that is the default context for ddev.
 export DOCKER_HOST=unix:///var/run/docker.sock
 
-ROUTEROS_VERSION=7.24.4
+ROUTEROS_VERSION=7.25.1 # same as routeros_version in ansible/inventory/group_vars/mikrotik.yml
 VRNETLAB_REF=da55d7c # srl-labs/vrnetlab, 2026-10-03
 
 # Which export each MikroTik node boots with. Point these at the config you

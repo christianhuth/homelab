@@ -17,7 +17,7 @@ The NAS, the JetKVMs and the docking station are not part of the lab.
 
 | Node                  | What it is                                                                       |
 | --------------------- | -------------------------------------------------------------------------------- |
-| busquets, xavi, kroos | MikroTik CHR 7.24.4 (same version as the switches), booted with your exports     |
+| busquets, xavi, kroos | MikroTik CHR 7.25.1 (same version as the real devices), booted with your exports |
 | isp                   | Linux: DHCP for busquets' WAN, NAT to the real internet                          |
 | adguard               | AdGuard Home on 192.168.0.53 (web UI: <http://localhost:8053>, admin/adminadmin) |
 | minipc1..3, client    | Linux test clients (network-multitool: dig, curl, iperf3, tcpdump, ...)          |

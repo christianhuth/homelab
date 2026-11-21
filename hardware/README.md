@@ -67,7 +67,8 @@ leaves the rack.
 ### MikroTik CRS310-8G+2S+ (x2)
 
 - 8x 2.5 GbE, 2x SFP+ (10 GbE)
-- RouterOS 7.24.4
+- RouterOS: `routeros_version` in
+  [ansible/inventory/group_vars/mikrotik.yml](../ansible/inventory/group_vars/mikrotik.yml)
 
 ### MikroTik hAP ax³
 

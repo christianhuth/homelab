@@ -30,7 +30,7 @@ mgmt:
 topology:
   kinds:
     mikrotik_ros:
-      image: vrnetlab/mikrotik_routeros:7.24.4
+      image: vrnetlab/mikrotik_routeros:7.25.1
       # vrnetlab DNATs SSH/Winbox from the container's eth0 to the VM, which
       # needs forwarding in the container. New namespaces copy the host's
       # value, and that is 0 unless something on the host happens to set it.
