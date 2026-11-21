@@ -1,0 +1,30 @@
+# DSM's web API, used by playbooks/nas-certs.yml as the DSM user "ansible"
+# (group administrators, only the DSM application, no two-factor login,
+# created by hand; password in nas_ansible_password).
+# DSM's login portal has nas.lab.christianhuth.dev as its domain, so DSM (and
+# its API) answers under that name on 443. The same name on 5001 gives 404.
+dsm_port: 443
+dsm_user: ansible
+
+# The API calls run on this machine.
+ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+# Services on the NAS, each at https://<name>.nas.lab.christianhuth.dev. DSM's
+# reverse proxy (nginx on 443) takes the request and forwards it to the
+# service's local port.
+nas_services:
+  - { name: ersatztv, port: 8409 }
+  - { name: home, port: 8080 } # Homer
+  - { name: jellyfin, port: 8096 }
+  - { name: plex, port: 32400 }
+  - { name: prometheus, port: 9090 }
+  - { name: speedtest, port: 8880 } # Speedtest Tracker
+  - { name: tautulli, port: 8181 }
+
+# All of it under one name: nas.lab.christianhuth.dev and everything one level
+# below it. dns.yml adds the wildcard record, and the certificate covers both.
+nas_domain: "{{ inventory_hostname }}.{{ lab_domain }}"
+dns_wildcard: true
+cert_names:
+  - "{{ nas_domain }}"
+  - "*.{{ nas_domain }}"

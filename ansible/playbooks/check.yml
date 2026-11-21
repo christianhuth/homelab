@@ -11,6 +11,7 @@
     secret_names:
       - acme_account_key
       - cloudflare_api_token
+      - nas_ansible_password
       - proxmox_root_password
   tasks:
     - name: Collect the secrets that are not set or not decrypted

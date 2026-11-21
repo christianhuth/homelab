@@ -1,0 +1,334 @@
+# The NAS behind its names: a Let's Encrypt certificate for
+# nas.lab.christianhuth.dev and *.nas.lab.christianhuth.dev, and one rule in
+# DSM's reverse proxy per service in nas_services
+# (https://<name>.nas.lab.christianhuth.dev -> http://localhost:<port>).
+#
+# - The certificate is ordered like every device's (tasks/acme-*.yml) and
+#   imported through DSM's web API as DSM's default certificate. Only when the
+#   NAS needs a new one (tasks/acme-check.yml).
+# - Reverse proxy rules for names under nas.lab.christianhuth.dev are created,
+#   updated and removed to match nas_services. Rules for other names stay as
+#   they are. DSM's API for them (SYNO.Core.AppPortal.ReverseProxy) is not in
+#   Synology's published guide; the format follows what DSM's own UI sends.
+#
+# DSM is reached by name. As long as it serves a certificate that isn't valid
+# for that name (on the first run), the API connection can't check it.
+#
+# For Plex, once: Settings -> Network -> Custom server access URLs:
+# https://plex.nas.lab.christianhuth.dev:443
+- name: The NAS behind its names
+  hosts: nas
+  connection: local
+  gather_facts: false
+  vars:
+    # -e dsm_debug=true shows DSM's answers, which otherwise stay hidden
+    # because they carry the session. The login (password) always stays hidden.
+    dsm_debug: false
+    cert_fqdn: "{{ nas_domain }}"
+    dsm_api: https://{{ nas_domain }}:{{ dsm_port }}/webapi/entry.cgi
+    # The rule for one service (item), as DSM stores it. Protocol 0 = HTTP,
+    # 1 = HTTPS. The two headers are DSM's own WebSocket preset; no service
+    # minds them, and Plex and Jellyfin need them.
+    rp_fqdn: "{{ item.name }}.{{ nas_domain }}"
+    rp_rule:
+      description: "{{ rp_fqdn }}"
+      proxy_connect_timeout: 60
+      proxy_read_timeout: 60
+      proxy_send_timeout: 60
+      proxy_http_version: 1
+      proxy_intercept_errors: false
+      frontend:
+        acl: null
+        fqdn: "{{ rp_fqdn }}"
+        port: 443
+        protocol: 1
+        https:
+          hsts: false
+      backend:
+        fqdn: localhost
+        port: "{{ item.port }}"
+        protocol: 0
+      customize_headers:
+        - { name: Upgrade, value: $http_upgrade }
+        - { name: Connection, value: $connection_upgrade }
+    rp_current: "{{ rp_existing | selectattr('frontend.fqdn', 'equalto', rp_fqdn) | first | default({}) }}"
+  tasks:
+    - name: Check the certificate DSM serves today
+      ansible.builtin.include_tasks: tasks/acme-check.yml
+      vars:
+        check_host: "{{ ansible_host }}"
+        check_port: "{{ dsm_port }}"
+
+    - name: Work through DSM's web API
+      block:
+        - name: Check DSM's certificate as soon as it is valid for its name
+          ansible.builtin.set_fact:
+            dsm_validate: "{{ current_cert_trusted }}"
+
+        - name: Log in to DSM
+          ansible.builtin.uri:
+            url: "{{ dsm_api }}"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              api: SYNO.API.Auth
+              version: "6"
+              method: login
+              account: "{{ dsm_user }}"
+              passwd: "{{ nas_ansible_password }}"
+              format: sid
+              enable_syno_token: "yes"
+            validate_certs: "{{ dsm_validate }}"
+          register: dsm_login
+          failed_when: false
+          no_log: true # the password
+
+        - name: DSM accepted the login
+          ansible.builtin.assert:
+            that: dsm_login.json.success | default(false)
+            fail_msg: >-
+              DSM refused the login, error {{ dsm_login.json.error.code | default(dsm_login.msg | default('?')) }}
+              (400: wrong user or password, 403: two-factor login required, 407: this IP is blocked).
+            quiet: true
+
+        - name: Keep the session
+          ansible.builtin.set_fact:
+            dsm_sid: "{{ dsm_login.json.data.sid }}"
+            dsm_token: "{{ dsm_login.json.data.synotoken }}"
+          no_log: true
+
+        - name: Get and import a new certificate
+          when: cert_needed | bool
+          block:
+            - name: Create a temporary directory
+              ansible.builtin.tempfile:
+                state: directory
+                suffix: .nas-cert
+              register: tmp
+
+            - name: Get the certificate from Let's Encrypt
+              ansible.builtin.include_tasks: tasks/acme-certificate.yml
+              vars:
+                acme_dir: "{{ tmp.path }}"
+
+            - name: List DSM's certificates
+              ansible.builtin.uri:
+                url: "{{ dsm_api }}?api=SYNO.Core.Certificate.CRT&method=list&version=1&_sid={{ dsm_sid }}"
+                headers:
+                  X-SYNO-TOKEN: "{{ dsm_token }}"
+                validate_certs: "{{ dsm_validate }}"
+              register: dsm_certs
+              failed_when: not (dsm_certs.json.success | default(false))
+              no_log: "{{ not dsm_debug | bool }}" # the session is in the URL
+
+            # Replacing the earlier certificate for this name keeps whatever DSM
+            # services were assigned to it.
+            - name: Find an earlier certificate for this name
+              ansible.builtin.set_fact:
+                dsm_cert_id: >-
+                  {{ dsm_certs.json.data.certificates
+                     | selectattr('subject.common_name', 'equalto', nas_domain)
+                     | map(attribute='id') | first | default('') }}
+
+            # Built by hand: DSM wants the three files first, then id, desc and
+            # as_default (the order acme.sh uses), with the PEM text as it is.
+            # uri's own multipart sorts the fields alphabetically, and DSM then
+            # answers with error 108 (upload failed).
+            - name: Import the certificate as DSM's default
+              ansible.builtin.uri:
+                url: "{{ dsm_api }}?api=SYNO.Core.Certificate&method=import&version=1&SynoToken={{ dsm_token }}&_sid={{ dsm_sid }}"
+                method: POST
+                headers:
+                  Content-Type: multipart/form-data; boundary={{ boundary }}
+                  X-SYNO-TOKEN: "{{ dsm_token }}" # DSM 7.3.2+ wants it as a header
+                body_format: raw
+                body: >-
+                  {%- for part in files -%}
+                  --{{ boundary }}{{ crlf }}Content-Disposition: form-data; name="{{ part.name }}"; filename="{{ part.file }}"{{ crlf }}Content-Type: application/octet-stream{{ crlf }}{{ crlf }}{{ lookup('ansible.builtin.file', tmp.path ~ '/' ~ part.file, rstrip=false) }}{{ crlf }}
+                  {%- endfor -%}
+                  {%- for field in fields -%}
+                  --{{ boundary }}{{ crlf }}Content-Disposition: form-data; name="{{ field.name }}"{{ crlf }}{{ crlf }}{{ field.value }}{{ crlf }}
+                  {%- endfor -%}
+                  --{{ boundary }}--{{ crlf }}
+                validate_certs: "{{ dsm_validate }}"
+                timeout: 60
+                # DSM answers with JSON, but not labelled as JSON, so uri
+                # doesn't parse it by itself.
+                return_content: true
+              vars:
+                crlf: "\r\n"
+                boundary: homelab-dsm-certificate-import
+                files:
+                  - { name: key, file: key.pem }
+                  - { name: cert, file: cert.pem }
+                  - { name: inter_cert, file: chain.pem }
+                fields:
+                  - { name: id, value: "{{ dsm_cert_id }}" }
+                  - { name: desc, value: "{{ nas_domain }} (Let's Encrypt, Ansible)" }
+                  - { name: as_default, value: "true" }
+              register: dsm_import
+              failed_when: false
+              no_log: true # the private key is in the body
+
+            - name: DSM accepted the certificate
+              ansible.builtin.assert:
+                that: dsm_answer.success | default(false)
+                fail_msg: >-
+                  DSM refused the import: HTTP {{ dsm_import.status | default('?') }},
+                  {{ 'error ' ~ dsm_answer.error.code if dsm_answer.error is defined
+                     else 'answer: ' ~ (dsm_import.content | default('none') | truncate(200)) }}.
+                quiet: true
+              vars:
+                dsm_answer: >-
+                  {{ dsm_import.json if dsm_import.json is defined
+                     else (dsm_import.content | from_json)
+                     if (dsm_import.content | default('') | trim).startswith('{')
+                     else {} }}
+
+            - name: Wait for DSM's web server, which restarts with the new certificate
+              ansible.builtin.wait_for:
+                host: "{{ ansible_host }}"
+                port: "{{ dsm_port }}"
+                delay: 5
+                timeout: 120
+
+            - name: From now on, check DSM's certificate
+              ansible.builtin.set_fact:
+                dsm_validate: "{{ not acme_staging | bool }}"
+
+        - name: List the reverse proxy rules
+          ansible.builtin.uri:
+            url: "{{ dsm_api }}"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              api: SYNO.Core.AppPortal.ReverseProxy
+              method: list
+              version: "1"
+              _sid: "{{ dsm_sid }}"
+            headers:
+              X-SYNO-TOKEN: "{{ dsm_token }}"
+            validate_certs: "{{ dsm_validate }}"
+          register: rp_list
+          failed_when: not (rp_list.json.success | default(false))
+          check_mode: false
+          no_log: "{{ not dsm_debug | bool }}" # the session
+
+        - name: Note the rules for names under {{ nas_domain }}
+          ansible.builtin.set_fact:
+            rp_existing: >-
+              {{ rp_list.json.data.entries
+                 | selectattr('frontend.fqdn', 'search', ('.' ~ nas_domain) | regex_escape ~ '$') | list }}
+
+        # Each change makes DSM rewrite and reload nginx, which can take a while.
+        - name: Create the missing rules
+          ansible.builtin.uri:
+            url: "{{ dsm_api }}"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              api: SYNO.Core.AppPortal.ReverseProxy
+              method: create
+              version: "1"
+              _sid: "{{ dsm_sid }}"
+              entry: "{{ rp_rule | to_json }}"
+            headers:
+              X-SYNO-TOKEN: "{{ dsm_token }}"
+            validate_certs: "{{ dsm_validate }}"
+            timeout: 120
+          register: rp_create
+          failed_when: not (rp_create.json.success | default(false))
+          changed_when: true
+          when: rp_current | length == 0
+          loop: "{{ nas_services }}"
+          loop_control:
+            label: "{{ rp_fqdn }} -> localhost:{{ item.port }}"
+
+        - name: Update the rules that differ
+          ansible.builtin.uri:
+            url: "{{ dsm_api }}"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              api: SYNO.Core.AppPortal.ReverseProxy
+              method: update
+              version: "1"
+              _sid: "{{ dsm_sid }}"
+              entry: "{{ rp_current | combine(rp_rule, recursive=true) | to_json }}"
+            headers:
+              X-SYNO-TOKEN: "{{ dsm_token }}"
+            validate_certs: "{{ dsm_validate }}"
+            timeout: 120
+          register: rp_update
+          failed_when: not (rp_update.json.success | default(false))
+          changed_when: true
+          when:
+            - rp_current | length > 0
+            - rp_current | combine(rp_rule, recursive=true) != rp_current
+          loop: "{{ nas_services }}"
+          loop_control:
+            label: "{{ rp_fqdn }} -> localhost:{{ item.port }}"
+
+        - name: Remove rules for services that are gone
+          ansible.builtin.uri:
+            url: "{{ dsm_api }}"
+            method: POST
+            body_format: form-urlencoded
+            body:
+              api: SYNO.Core.AppPortal.ReverseProxy
+              method: delete
+              version: "1"
+              _sid: "{{ dsm_sid }}"
+              uuids: "{{ rp_stale | map(attribute='UUID') | list | to_json }}"
+            headers:
+              X-SYNO-TOKEN: "{{ dsm_token }}"
+            validate_certs: "{{ dsm_validate }}"
+            timeout: 120
+          register: rp_delete
+          failed_when: not (rp_delete.json.success | default(false))
+          changed_when: true
+          when: rp_stale | length > 0
+          vars:
+            rp_stale: >-
+              {{ rp_existing | rejectattr('frontend.fqdn', 'in',
+                 nas_services | map(attribute='name') | map('regex_replace', '$', '.' ~ nas_domain) | list) | list }}
+
+      always:
+        - name: Log out of DSM
+          ansible.builtin.uri:
+            url: "{{ dsm_api }}?api=SYNO.API.Auth&method=logout&version=6&_sid={{ dsm_sid }}"
+            validate_certs: false # only ends the session
+          failed_when: false
+          no_log: true
+          when: dsm_sid is defined
+
+        - name: Delete the temporary directory, with the private key in it
+          ansible.builtin.file:
+            path: "{{ tmp.path }}"
+            state: absent
+          when: tmp.path is defined
+
+    - name: Check DSM's certificate
+      ansible.builtin.include_tasks: tasks/tls-check.yml
+      vars:
+        check_port: "{{ dsm_port }}"
+
+    # DSM's own HTTPS port still serves the certificate, even though under this
+    # name it only answers 404 since the login portal has the domain.
+    - name: Check DSM's certificate on its own port 5001
+      ansible.builtin.include_tasks: tasks/tls-check.yml
+      vars:
+        check_port: 5001
+
+    # Anything but a gateway error means the rule reaches its service (Plex
+    # answers / with 401, others redirect to their login).
+    - name: Every service answers at its name, with a valid certificate
+      ansible.builtin.uri:
+        url: https://{{ item.name }}.{{ nas_domain }}/
+        follow_redirects: none
+        status_code: [200, 301, 302, 303, 307, 308, 401, 403]
+        timeout: 20
+      loop: "{{ nas_services }}"
+      loop_control:
+        label: "{{ item.name }}.{{ nas_domain }}"
+      when: not acme_staging | bool and not ansible_check_mode

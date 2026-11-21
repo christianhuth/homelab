@@ -1,0 +1,88 @@
+# Gets a Let's Encrypt certificate through the DNS-01 challenge at Cloudflare.
+# Nothing has to be reachable from the internet.
+#
+# In:  cert_fqdn, cert_names (all names, wildcards allowed; default:
+#      cert_fqdn), acme_dir (a private temporary directory on this machine)
+# Out: acme_dir/key.pem, acme_dir/cert.pem, acme_dir/chain.pem (intermediates)
+
+# An account exists per CA, so the staging CA needs its own, created on first
+# use. Ordering itself doesn't touch the account (modify_account: false).
+- name: Make sure the Let's Encrypt account exists
+  community.crypto.acme_account:
+    acme_directory: "{{ acme_directory }}"
+    acme_version: 2
+    account_key_content: "{{ acme_account_key }}"
+    state: present
+    terms_agreed: true
+    allow_creation: true
+  delegate_to: localhost
+
+- name: Create the private key
+  community.crypto.openssl_privatekey:
+    path: "{{ acme_dir }}/key.pem"
+    type: RSA
+    size: 2048
+  delegate_to: localhost
+
+- name: Create the certificate signing request
+  community.crypto.openssl_csr:
+    path: "{{ acme_dir }}/csr.pem"
+    privatekey_path: "{{ acme_dir }}/key.pem"
+    common_name: "{{ cert_names | default([cert_fqdn]) | first }}"
+    subject_alt_name: "{{ cert_names | default([cert_fqdn]) | map('regex_replace', '^', 'DNS:') }}"
+  delegate_to: localhost
+
+- name: Order the certificate
+  community.crypto.acme_certificate: &acme
+    acme_directory: "{{ acme_directory }}"
+    acme_version: 2
+    account_key_content: "{{ acme_account_key }}"
+    terms_agreed: true
+    modify_account: false # the account exists and stays as it is
+    challenge: dns-01
+    csr: "{{ acme_dir }}/csr.pem"
+    dest: "{{ acme_dir }}/cert.pem"
+    chain_dest: "{{ acme_dir }}/chain.pem"
+  delegate_to: localhost
+  register: acme_order
+
+- name: Answer the DNS-01 challenge
+  block:
+    # A name and its wildcard share one challenge record with two values.
+    - name: Publish the challenge
+      community.general.cloudflare_dns:
+        api_token: "{{ cloudflare_api_token }}"
+        zone: "{{ dns_zone }}"
+        record: "{{ item.0.key }}"
+        type: TXT
+        value: "{{ item.1 }}"
+      loop: "{{ acme_order.challenge_data_dns | default({}) | dict2items | subelements('value') }}"
+      loop_control:
+        label: "{{ item.0.key }}"
+      delegate_to: localhost
+
+    - name: Give Cloudflare a moment to publish it
+      ansible.builtin.wait_for:
+        timeout: 10
+      delegate_to: localhost
+      when: acme_order.challenge_data_dns | default({}) | length > 0
+
+    - name: Let Let's Encrypt check the challenge and issue the certificate
+      community.crypto.acme_certificate:
+        <<: *acme
+        data: "{{ acme_order }}"
+      delegate_to: localhost
+
+  always:
+    - name: Remove the challenge
+      community.general.cloudflare_dns:
+        api_token: "{{ cloudflare_api_token }}"
+        zone: "{{ dns_zone }}"
+        record: "{{ item.0.key }}"
+        type: TXT
+        value: "{{ item.1 }}"
+        state: absent
+      loop: "{{ acme_order.challenge_data_dns | default({}) | dict2items | subelements('value') }}"
+      loop_control:
+        label: "{{ item.0.key }}"
+      delegate_to: localhost

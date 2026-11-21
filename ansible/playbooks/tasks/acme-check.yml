@@ -1,0 +1,69 @@
+# Decides whether a device needs a new Let's Encrypt certificate: when it
+# serves none, one that doesn't cover all names, one that expires within
+# acme_renew_days, or (for production) one that doesn't validate, e.g. a
+# staging or self-signed certificate; with acme_staging, one that isn't from
+# the staging CA.
+#
+# In:  cert_fqdn (the name to connect with), cert_names (all names the
+#      certificate must cover; default: cert_fqdn), check_host, check_port
+# Out: cert_needed, current_cert_trusted (a TLS client with full checks
+#      accepts what the device serves right now)
+
+- name: Read the certificate the device serves today
+  community.crypto.get_certificate:
+    host: "{{ check_host }}"
+    port: "{{ check_port }}"
+    server_name: "{{ cert_fqdn }}"
+  delegate_to: localhost
+  register: current
+  failed_when: false # no certificate at all: the handshake fails
+
+- name: Look into that certificate
+  community.crypto.x509_certificate_info:
+    content: "{{ current.cert }}"
+    valid_at:
+      now: "+0s"
+      renewal: "+{{ acme_renew_days }}d"
+  delegate_to: localhost
+  register: current_info
+  when: current.cert is defined
+
+# Trusted means: a TLS client with full checks (chain and name) accepts it.
+# Comparing issuer names isn't enough: Let's Encrypt's staging CA calls its
+# intermediates "(STAGING) ..." but keeps "Let's Encrypt" as the organization.
+- name: Check whether the certificate validates
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - |
+        import socket, ssl, sys
+        host, port, name = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+        ctx = ssl.create_default_context()
+        with socket.create_connection((host, port), timeout=10) as raw:
+            with ctx.wrap_socket(raw, server_hostname=name):
+                pass
+      - "{{ check_host }}"
+      - "{{ check_port }}"
+      - "{{ cert_fqdn }}"
+  delegate_to: localhost
+  register: current_validation
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: current.cert is defined
+
+- name: Decide whether the device needs a new certificate
+  ansible.builtin.set_fact:
+    current_cert_trusted: "{{ current_validation.rc | default(1) == 0 }}"
+    cert_needed: >-
+      {{ current.cert is not defined
+         or not current_info.valid_at.renewal
+         or names_missing | length > 0
+         or (acme_staging | bool and not from_staging)
+         or (not acme_staging | bool and current_validation.rc | default(1) != 0) }}
+  vars:
+    names_missing: >-
+      {{ cert_names | default([cert_fqdn]) | map('regex_replace', '^', 'DNS:')
+         | difference(current_info.subject_alt_name | default([])) }}
+    from_staging: "{{ current_info.issuer | default({}) | string is search('STAGING') }}"

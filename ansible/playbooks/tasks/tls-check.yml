@@ -1,0 +1,23 @@
+# Connects to cert_fqdn:check_port the way Python's TLS clients (and with them
+# the RouterOS API modules) do, and fails unless the certificate validates,
+# chain and name included.
+#
+# In: cert_fqdn, check_port
+
+- name: Check that {{ cert_fqdn }}:{{ check_port }} serves a certificate that validates
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - |
+        import socket, ssl, sys
+        host, port = sys.argv[1], int(sys.argv[2])
+        ctx = ssl.create_default_context()
+        with socket.create_connection((host, port), timeout=10) as raw:
+            with ctx.wrap_socket(raw, server_hostname=host) as tls:
+                print(tls.version(), tls.getpeercert()["notAfter"])
+      - "{{ cert_fqdn }}"
+      - "{{ check_port }}"
+  delegate_to: localhost
+  changed_when: false
+  when: not acme_staging | bool # the staging CA is not trusted

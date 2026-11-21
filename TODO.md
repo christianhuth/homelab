@@ -53,6 +53,7 @@
       - Then `playbooks/proxmox-isos.yml`, and the installation through the
         JetKVMs.
 
-- [ ] **Renew the MikroTik certificates by mid-January 2027.** They expire on
-      2027-02-18. Run `ansible-playbook ansible/playbooks/mikrotik-certs.yml`;
-      it only renews within 30 days of expiry.
+- [ ] **Renew the certificates by mid-January 2027.** The MikroTiks' expire on
+      2027-02-18. Run `ansible-playbook ansible/playbooks/mikrotik-certs.yml`
+      and `ansible-playbook ansible/playbooks/nas-certs.yml`; both only renew
+      within 30 days of expiry, so running them more often does no harm.

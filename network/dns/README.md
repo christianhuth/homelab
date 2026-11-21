@@ -30,6 +30,12 @@
 - **Names in the zone are the inventory names**
   ([../../ansible/inventory/hosts.yml](../../ansible/inventory/hosts.yml)):
   `m5-01.lab.christianhuth.dev`, `busquets.lab.christianhuth.dev`, ...
+- **Services on a device go one level below its name**, e.g.
+  `plex.nas.lab.christianhuth.dev`. Such a device gets a wildcard record
+  (`*.nas.lab.christianhuth.dev`) and a certificate for its name and the
+  wildcard below it, so a new service needs neither a new record nor a new
+  certificate. The wildcard only covers that device's names, not the rest of
+  the lab.
 - **Resolver for the whole home network: AdGuard Home on the Raspberry Pi
   PiG, `192.168.0.53`** (later `192.168.20.53` in VLAN 20). busquets hands it
   out through DHCP, and xavi and kroos use it too (see

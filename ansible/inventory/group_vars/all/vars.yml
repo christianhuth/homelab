@@ -4,3 +4,12 @@ lab_domain: lab.{{ dns_zone }}
 
 # PiG. Moves to 192.168.20.53 once VLAN 20 exists.
 dns_server: 192.168.0.53
+
+# Let's Encrypt, for the *-certs.yml playbooks. Test against the staging CA
+# with -e acme_staging=true.
+acme_staging: false
+acme_directory: >-
+  {{ 'https://acme-staging-v02.api.letsencrypt.org/directory' if acme_staging | bool
+     else 'https://acme-v02.api.letsencrypt.org/directory' }}
+# A certificate is renewed when it expires within this many days.
+acme_renew_days: 30

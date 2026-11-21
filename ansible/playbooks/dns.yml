@@ -1,6 +1,8 @@
 # A records at Cloudflare for every device in the inventory that has an
-# address: <name>.lab.christianhuth.dev -> ansible_host. A records under lab
-# that no longer belong to a device get removed. The rest of the zone, and any
+# address: <name>.lab.christianhuth.dev -> ansible_host. Devices with
+# dns_wildcard: true also get *.<name>.lab.christianhuth.dev, for the services
+# they run (e.g. the NAS). A records under lab that no longer belong to a
+# device get removed. The rest of the zone, and any
 # TXT record (such as Let's Encrypt's challenges), stays untouched.
 #
 # See what would change first:  ansible-playbook ansible/playbooks/dns.yml --check
@@ -14,7 +16,15 @@
       {{ groups['all'] | map('extract', hostvars)
          | selectattr('ansible_host', 'defined')
          | map(attribute='inventory_hostname') | list }}
-    lab_names: "{{ lab_hosts | map('regex_replace', '$', '.' ~ lab_domain) | list }}"
+    # Devices that also get a wildcard record.
+    wildcard_hosts: >-
+      {{ groups['all'] | map('extract', hostvars)
+         | selectattr('ansible_host', 'defined')
+         | selectattr('dns_wildcard', 'defined') | selectattr('dns_wildcard')
+         | map(attribute='inventory_hostname') | list }}
+    lab_names: >-
+      {{ (lab_hosts | map('regex_replace', '$', '.' ~ lab_domain) | list)
+         + (wildcard_hosts | map('regex_replace', '^', '*.') | map('regex_replace', '$', '.' ~ lab_domain) | list) }}
   tasks:
     - name: Create or update the records
       community.general.cloudflare_dns:
@@ -28,6 +38,19 @@
       loop: "{{ lab_hosts }}"
       loop_control:
         label: "{{ item }}.{{ lab_domain }} -> {{ hostvars[item].ansible_host }}"
+
+    - name: Create or update the wildcard records
+      community.general.cloudflare_dns:
+        api_token: "{{ cloudflare_api_token }}"
+        zone: "{{ dns_zone }}"
+        record: "*.{{ item }}.{{ lab_domain }}"
+        type: A
+        value: "{{ hostvars[item].ansible_host }}"
+        proxied: false
+        solo: true
+      loop: "{{ wildcard_hosts }}"
+      loop_control:
+        label: "*.{{ item }}.{{ lab_domain }} -> {{ hostvars[item].ansible_host }}"
 
     # The API calls carry the token in a header; no_log keeps it out of the
     # output even with -v. They only read, so they also run with --check.
