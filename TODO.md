@@ -1,5 +1,19 @@
 # To do
 
+- [ ] **NAS certificate, from Monday 2026-11-23 around 07:40.** Let's
+      Encrypt's limit of 5 certificates per week for the same names
+      (`nas.lab.christianhuth.dev` + `*.nas.lab.christianhuth.dev`) is used up
+      until then. Meanwhile DSM serves the staging certificate
+      (`https://192.168.0.55:5001` works after a warning). Then:
+      - `ansible-playbook ansible/playbooks/nas-certs.yml`: replaces the
+        staging certificate, keeps DSM's assignments, checks DSM and every
+        service.
+      - In Plex: *Settings → Network → Custom server access URLs*:
+        `https://plex.nas.lab.christianhuth.dev:443`.
+
+      Don't run it earlier: Let's Encrypt answers 429, and the playbook
+      silently retries for about 20 minutes at "Order the certificate".
+
 - [ ] **Second YubiKey as a backup for the SOPS key.** For now the age key
       exists only on one YubiKey. If that stick gets lost, the encrypted
       secrets in the repo can't be decrypted anymore and have to be issued
@@ -26,18 +40,6 @@
       domains). Once it's there, switch to `/certificate enable-ssl-certificate`
       on the devices: renewal happens on the device, and there is no token on
       it. See the [feature request](https://forum.mikrotik.com/t/feature-request-letsencrypt-certs-via-dns-challenge/182634).
-
-- [ ] **RouterOS 7.25.1 on all MikroTiks.** busquets runs 7.23.1, xavi and
-      kroos 7.24.4; `routeros_version` is 7.25.1. Run
-      `ansible-playbook ansible/playbooks/mikrotik-update.yml` (`--check`
-      first). Afterwards build the lab's CHR image
-      ([network/lab](network/lab/README.md)) with the same version.
-
-- [ ] **Check the results of `mikrotik.yml`.**
-      - The JetKVMs have 192.168.10.21-.23. They get them when they renew
-        their lease, or right after a restart.
-      - xavi and kroos have no IPv6 addresses left (`/ipv6 address print`).
-        If they still do, the setting needs a reboot.
 
 - [ ] **SOPS without typing the PIN.** With PIN policy *once*, every sops call
       asks for the PIN. Option: a new key in slot 2 with PIN policy *never* and
