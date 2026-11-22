@@ -55,6 +55,14 @@
       - Then `playbooks/proxmox-isos.yml`, and the installation through the
         JetKVMs.
 
+- [ ] **Certificates for the JetKVMs.** `jk-01..03.lab.christianhuth.dev`
+      resolve, but the browser blocks the names: `.dev` is HSTS-preloaded and
+      the JetKVMs have no valid certificate, so for now they are reached by IP
+      (`http://192.168.10.21` etc.). Find out whether the JetKVM firmware
+      takes a certificate of its own (HTTPS settings, or an API to upload
+      one). If it does, give them Let's Encrypt certificates through Ansible,
+      like the MikroTiks and the NAS (`playbooks/tasks/acme-*.yml`).
+
 - [ ] **Renew the certificates by mid-January 2027.** The MikroTiks' expire on
       2027-02-18. Run `ansible-playbook ansible/playbooks/mikrotik-certs.yml`
       and `ansible-playbook ansible/playbooks/nas-certs.yml`; both only renew

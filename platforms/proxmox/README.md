@@ -45,6 +45,34 @@ address plan, including how this works before the VLANs exist.
 - The ZFS boot disk (`local-zfs`) is for anything that doesn't need to move
   between nodes.
 
+## Installation
+
+### SSH key for root (once)
+
+root logs in with a key of its own for the homelab, kept on the YubiKey as a
+resident FIDO2 key, so every laptop can fetch it from the stick:
+
+```bash
+ssh-keygen -t ed25519-sk -O resident -O application=ssh:homelab -C homelab-admin -f ~/.ssh/homelab
+```
+
+It asks for the YubiKey's FIDO2 PIN (not the PIV PIN that SOPS uses) and a
+touch. Every login then needs a touch, no PIN. The public part
+(`~/.ssh/homelab.pub`) goes into `proxmox_root_ssh_keys` in
+[ansible/inventory/group_vars/proxmox.yml](../../ansible/inventory/group_vars/proxmox.yml).
+On another laptop, `cd ~/.ssh && ssh-keygen -K` fetches the key from the stick.
+
+### Installing a node
+
+1. `ansible-playbook ansible/playbooks/proxmox-isos.yml` builds one ISO per
+   node in `platforms/proxmox/isos/` (not in git): Proxmox VE's ISO plus an
+   answer file with the node's name, addresses, disk and NIC names. Check
+   only the answer files with `--skip-tags iso`.
+2. Mount the node's ISO through its JetKVM and boot from it (boot menu). The
+   installation runs without any input and restarts the node.
+3. Unmount the ISO. The BIOS boots from the 1 TB disk first, so a mounted ISO
+   doesn't cause a reinstall loop, but there's no reason to keep it.
+
 ## Before installing (BIOS, on every node)
 
 - SVM (AMD-V) on, IOMMU on

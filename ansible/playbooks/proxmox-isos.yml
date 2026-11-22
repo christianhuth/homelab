@@ -1,0 +1,91 @@
+# Builds one installation ISO per Proxmox node: Proxmox VE's ISO plus an
+# answer file for that node (templates/proxmox-answer.toml.j2), so the
+# installation needs no input at all. The ISOs land in
+# platforms/proxmox/isos/ (not in git); mount a node's ISO through its JetKVM
+# and boot it. A node's ISO is only rebuilt when its answer file changed.
+#
+# Proxmox's proxmox-auto-install-assistant runs in a container
+# (files/proxmox-assistant/Dockerfile), so this needs Docker.
+#
+# Only write and check the answer files:  --skip-tags iso
+- name: Installation ISOs for the Proxmox nodes
+  hosts: proxmox
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    assistant_image: homelab/proxmox-auto-install-assistant
+    source_iso: proxmox-ve_{{ proxmox_iso_version }}.iso
+    assistant: [docker, run, --rm, --volume, "{{ proxmox_iso_dir }}:/work", "{{ assistant_image }}", proxmox-auto-install-assistant]
+  tasks:
+    - name: There is an SSH key for root
+      ansible.builtin.assert:
+        that: proxmox_root_ssh_keys | length > 0
+        fail_msg: proxmox_root_ssh_keys in group_vars/proxmox.yml is empty; add the homelab key's public part.
+        quiet: true
+      run_once: true
+
+    - name: Create the directory for the ISOs
+      ansible.builtin.file:
+        path: "{{ proxmox_iso_dir }}"
+        state: directory
+        mode: "0700"
+      run_once: true
+
+    - name: Download Proxmox VE's ISO
+      ansible.builtin.get_url:
+        url: https://enterprise.proxmox.com/iso/{{ source_iso }}
+        dest: "{{ proxmox_iso_dir }}/{{ source_iso }}"
+        checksum: sha256:{{ proxmox_iso_sha256 }}
+        mode: "0644"
+      run_once: true
+      tags: iso
+
+    # Docker caches the layers, so this is quick once built.
+    - name: Build the container with proxmox-auto-install-assistant
+      ansible.builtin.command:
+        argv: [docker, build, --quiet, --tag, "{{ assistant_image }}", "{{ playbook_dir }}/../files/proxmox-assistant"]
+      run_once: true
+      changed_when: false
+
+    # A fixed salt per node keeps the hash, and with it the answer file, the
+    # same from run to run, so the ISO is only rebuilt when something changed.
+    - name: Hash the root password
+      ansible.builtin.command:
+        argv: [openssl, passwd, "-6", -salt, "{{ (inventory_hostname | hash('sha256'))[:16] }}", -stdin]
+        stdin: "{{ proxmox_root_password }}"
+      register: root_password_hash
+      changed_when: false
+      no_log: true
+
+    - name: Write the answer file
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../templates/proxmox-answer.toml.j2"
+        dest: "{{ proxmox_iso_dir }}/{{ inventory_hostname }}.answer.toml"
+        mode: "0600"
+      register: answer
+
+    - name: Check the answer file
+      ansible.builtin.command:
+        argv: "{{ assistant + ['validate-answer', inventory_hostname ~ '.answer.toml'] }}"
+      changed_when: false
+
+    - name: Look for the node's ISO
+      ansible.builtin.stat:
+        path: "{{ proxmox_iso_dir }}/{{ inventory_hostname }}.iso"
+      register: node_iso
+      tags: iso
+
+    - name: Build the node's ISO
+      ansible.builtin.command:
+        argv: >-
+          {{ assistant + ['prepare-iso', source_iso, '--fetch-from', 'iso',
+             '--answer-file', inventory_hostname ~ '.answer.toml', '--output', inventory_hostname ~ '.iso'] }}
+      when: answer is changed or not node_iso.stat.exists
+      throttle: 1 # one at a time; each writes a 1.5 GB ISO
+      tags: iso
+
+    - name: Show where the ISO is
+      ansible.builtin.debug:
+        msg: "{{ proxmox_iso_dir | realpath }}/{{ inventory_hostname }}.iso"
+      tags: iso

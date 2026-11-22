@@ -1,0 +1,34 @@
+# Answer file for Proxmox VE's automated installer, for {{ inventory_hostname }}.
+# Built by playbooks/proxmox-isos.yml; holds the root password's hash, so it
+# stays out of git.
+
+[global]
+keyboard = "{{ proxmox_keyboard }}"
+country = "{{ proxmox_country }}"
+fqdn = "{{ inventory_hostname }}.{{ lab_domain }}"
+mailto = "{{ proxmox_mailto }}"
+timezone = "{{ proxmox_timezone }}"
+root-password-hashed = "{{ root_password_hash.stdout }}"
+root-ssh-keys = {{ proxmox_root_ssh_keys | to_json }}
+reboot-on-error = false
+
+# Management on nic0, picked by its MAC. nic1 (storage) stays unconfigured
+# here; playbooks/proxmox.yml sets it up.
+[network]
+source = "from-answer"
+cidr = "{{ ansible_host }}/24"
+dns = "{{ dns_server }}"
+gateway = "{{ proxmox_gateway }}"
+filter.ID_NET_NAME_MAC = "*{{ nic0_mac | lower | replace(':', '') }}"
+
+[network.interface-name-pinning]
+enabled = true
+
+[network.interface-name-pinning.mapping]
+"{{ nic0_mac | lower }}" = "nic0"
+"{{ nic1_mac | lower }}" = "nic1"
+
+[disk-setup]
+filesystem = "zfs"
+zfs.raid = "raid0"
+filter.ID_MODEL = "{{ proxmox_boot_disk_model }}"

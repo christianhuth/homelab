@@ -7,3 +7,7 @@ age-yubikey-identity-*.txt
 
 # Ansible collections, installed from ansible/requirements.yml
 ansible/collections/
+
+# Proxmox installation ISOs and their answer files (root password hash);
+# built by ansible/playbooks/proxmox-isos.yml
+platforms/proxmox/isos/

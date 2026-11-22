@@ -49,7 +49,8 @@ leaves the rack.
 
 - CPU: AMD Ryzen 7 7730U, 8 cores / 16 threads (Zen 3, 15 W)
 - RAM: 32 GB DDR4-3200
-- Storage: 1 TB + 2 TB NVMe, both Kioxia Exceria Plus G3 (the 2 TB was added later)
+- Storage: 1 TB AirDisk NVMe (came with the device) + 2 TB Kioxia Exceria Plus G3
+  NVMe (added later)
 - Network: 2x 2.5 GbE (Realtek RTL8125), wifi 6E
 - Power: external DC power supply, run through the JetKVM DC Power Control
   Extension

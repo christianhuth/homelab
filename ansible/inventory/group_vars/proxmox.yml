@@ -1,0 +1,24 @@
+# Proxmox VE on the nodes. See platforms/proxmox/README.md for the decisions.
+
+# Installation (playbooks/proxmox-isos.yml)
+proxmox_iso_version: 9.2-1
+proxmox_iso_sha256: 4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c
+# Where the ISOs are built; not in git (the answer files hold the root
+# password's hash).
+proxmox_iso_dir: "{{ playbook_dir }}/../../platforms/proxmox/isos"
+
+proxmox_keyboard: de
+proxmox_country: se
+proxmox_timezone: Europe/Stockholm
+proxmox_mailto: root@{{ lab_domain }}
+# Until VLAN 60 exists, busquets carries this as an extra address (see
+# network/ip-plan).
+proxmox_gateway: 192.168.60.1
+# The 1 TB disk the system goes on; the 2 TB Kioxia stays for Ceph. If no disk
+# matches, the installer stops instead of picking another one.
+proxmox_boot_disk_model: "*AirDisk*"
+# root logs in with the homelab SSH key. Its private part lives on the
+# YubiKey (resident FIDO2 key, application ssh:homelab); see
+# platforms/proxmox/README.md. The public part goes here.
+proxmox_root_ssh_keys:
+  - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAII65HzlgyfGSoFkjuR4/brMQ50wRlssAk2s6Aa230Ft4AAAAC3NzaDpob21lbGFi homelab-admin (YubiKey)
