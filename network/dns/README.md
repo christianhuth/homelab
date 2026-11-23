@@ -72,6 +72,9 @@ Only AdGuard Home itself; the OS below it is still set up by hand (see
   orders a new one within 30 days of expiry, so run it in time (TODO.md).
 - **Runs as** the system user `adguardhome` from `/opt/adguardhome`
   (service `adguardhome`), not as root.
+- **PiG updates itself** every night (`playbooks/pig.yml`): installed at
+  03:30, and when an update needs a reboot, PiG reboots at 04:00. The home
+  then has no DNS for about a minute.
 - **Way back** to the installation from before Ansible (`/opt/AdGuardHome`,
   service `AdGuardHome`, still on the Pi):
   `sudo systemctl disable --now adguardhome && sudo systemctl enable --now AdGuardHome`.

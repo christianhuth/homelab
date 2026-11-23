@@ -12,13 +12,8 @@
       - users: `ansible` for Ansible, with the homelab key and sudo with a
         password (`pig_sudo_password` becomes its password); `huthcn` with
         the homelab key instead of the personal key it has now;
-      - automatic updates with unattended-upgrades, for Debian and the
-        Raspberry Pi repo: installed at a fixed time (a drop-in for
-        `apt-daily-upgrade.timer`, e.g. 03:30, without random delay), and a
-        reboot only when an update needs one, at a fixed time
-        (`Unattended-Upgrade::Automatic-Reboot-Time "04:00"`). This part can
-        also come before the rebuild;
-      - then `playbooks/adguard.yml`. The AdGuard Home from its install script
+      - then `playbooks/pig.yml` (automatic updates, already in place) and
+        `playbooks/adguard.yml`. The AdGuard Home from its install script
         (`/opt/AdGuardHome`, service `AdGuardHome`), kept as the way back,
         goes with the old card.
 

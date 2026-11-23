@@ -53,3 +53,8 @@ adguard_filters:
     name: AdAway Default Blocklist
     url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt
     enabled: false
+
+# Automatic updates (playbooks/pig.yml, roles/unattended_upgrades): Debian's,
+# plus Raspberry Pi's repository with the kernel and firmware.
+unattended_upgrades_origins_extra:
+  - origin=Raspberry Pi Foundation,codename=${distro_codename},label=Raspberry Pi Foundation

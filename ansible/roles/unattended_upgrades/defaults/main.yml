@@ -1,0 +1,15 @@
+# Local times (the host's timezone): when the package lists are refreshed,
+# when updates get installed, and when the host reboots if an update needs it.
+# Fixed, without systemd's random delay.
+unattended_upgrades_lists_time: "03:00"
+unattended_upgrades_time: "03:30"
+unattended_upgrades_reboot_time: "04:00"
+
+# Where updates come from: Debian's stable release, its -updates and its
+# security updates. More, e.g. Raspberry Pi's repository, in
+# unattended_upgrades_origins_extra.
+unattended_upgrades_origins:
+  - origin=Debian,codename=${distro_codename},label=Debian
+  - origin=Debian,codename=${distro_codename}-updates,label=Debian
+  - origin=Debian,codename=${distro_codename}-security,label=Debian-Security
+unattended_upgrades_origins_extra: []

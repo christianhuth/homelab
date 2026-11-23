@@ -1,0 +1,14 @@
+# PiG's OS, as far as it is in Ansible yet: automatic updates
+# (roles/unattended_upgrades). The rest of the OS is still set up by hand
+# (TODO.md); AdGuard Home on it comes from playbooks/adguard.yml.
+#
+# When an update needs a reboot, PiG reboots at 04:00, and the home has no DNS
+# for about a minute.
+#
+# Dry run: --check --diff
+- name: PiG's OS
+  hosts: pig
+  gather_facts: false
+  become: true
+  roles:
+    - unattended_upgrades

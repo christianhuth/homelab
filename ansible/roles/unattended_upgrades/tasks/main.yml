@@ -1,0 +1,51 @@
+# Automatic updates with Debian's unattended-upgrades: installed every night
+# at a fixed time, and a reboot only when an update needs one (a new kernel,
+# say), also at a fixed time.
+- name: Install unattended-upgrades
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    cache_valid_time: 3600
+
+- name: Turn on the daily runs
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      // Managed by Ansible (roles/unattended_upgrades)
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Choose the origins and the reboot time
+  ansible.builtin.template:
+    src: unattended-upgrades.conf.j2
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-homelab
+    mode: "0644"
+    validate: apt-config -c %s dump
+
+# apt-daily refreshes the lists, apt-daily-upgrade installs. Debian runs them
+# at 6:00/18:00 and 6:00, each with up to 12 h and 1 h of random delay.
+- name: Create the timers' drop-in directories
+  ansible.builtin.file:
+    path: /etc/systemd/system/{{ item }}.timer.d
+    state: directory
+    mode: "0755"
+  loop:
+    - apt-daily
+    - apt-daily-upgrade
+
+- name: Set when the daily runs start
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ item.timer }}.timer.d/homelab.conf
+    content: |
+      # Managed by Ansible (roles/unattended_upgrades)
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* {{ item.time }}
+      RandomizedDelaySec=0
+    mode: "0644"
+  loop:
+    - {timer: apt-daily, time: "{{ unattended_upgrades_lists_time }}"}
+    - {timer: apt-daily-upgrade, time: "{{ unattended_upgrades_time }}"}
+  loop_control:
+    label: "{{ item.timer }} at {{ item.time }}"
+  notify: Restart the apt timers

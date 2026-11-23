@@ -73,6 +73,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `playbooks/`                                  | one playbook per job                                           |
 | `roles/proxmox/`                              | Proxmox VE on the nodes, used by `playbooks/proxmox.yml`; one task file and one tag per part |
 | `roles/adguard/`                              | AdGuard Home on PiG, used by `playbooks/adguard.yml`           |
+| `roles/unattended_upgrades/`                  | automatic updates for Debian hosts at fixed times, used by `playbooks/pig.yml` |
 
 ## Secrets
 
@@ -97,6 +98,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `playbooks/proxmox-isos.yml` | one installation ISO per Proxmox node (Proxmox VE + answer file), in `platforms/proxmox/isos/`; see [../platforms/proxmox](../platforms/proxmox/README.md) |
 | `playbooks/proxmox.yml` | Proxmox VE on the installed nodes (`roles/proxmox`): root's SSH keys, free package repositories, nic1's storage address, DNS server, the web UI on port 443, the cluster `lab`, Let's Encrypt certificates that Proxmox renews itself; one node at a time |
 | `playbooks/adguard.yml` | AdGuard Home on PiG (`roles/adguard`): the version from `host_vars/pig.yml`, its configuration, a Let's Encrypt certificate for its web UI; see [../network/dns](../network/dns/README.md#adguard-home-on-pig) |
+| `playbooks/pig.yml` | PiG's OS, as far as it is in Ansible yet: automatic updates (`roles/unattended_upgrades`), installed at 03:30, a reboot at 04:00 only when an update needs one |
 | `playbooks/tasks/` | shared steps: `acme-check.yml` (does a device need a new certificate?), `acme-certificate.yml` (order one via DNS-01), `tls-check.yml` (does it validate?) |
 | `playbooks/mikrotik.yml` | over the API: identity, IPv6 off, services, the `ansible` user's networks; on busquets the transition gateways, a DHCP network for `192.168.10.0/24` and fixed leases for the JetKVMs |
 | `playbooks/mikrotik-update.yml` | RouterOS and RouterBOARD firmware to `routeros_version`, over SSH; switches first, one at a time, the router last |
@@ -111,4 +113,5 @@ ansible-playbook ansible/playbooks/nas-certs.yml
 ansible-playbook ansible/playbooks/mikrotik-update.yml --check   # which device would go to which version
 ansible-playbook ansible/playbooks/proxmox.yml --check --diff   # what would change on the nodes
 ansible-playbook ansible/playbooks/adguard.yml --check   # what would change on PiG
+ansible-playbook ansible/playbooks/pig.yml --check --diff
 ```
