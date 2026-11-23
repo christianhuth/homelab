@@ -17,11 +17,6 @@
         (`/opt/AdGuardHome`, service `AdGuardHome`), kept as the way back,
         goes with the old card.
 
-- [ ] **Plex under its new name.** The NAS has its Let's Encrypt certificate,
-      and `https://plex.nas.lab.christianhuth.dev` works. Plex only hands that
-      address to its apps once it is set in Plex itself: *Settings → Network →
-      Custom server access URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
-
 - [ ] **Second YubiKey as a backup for the SOPS key.** For now the age key
       exists only on one YubiKey. If that stick gets lost, the encrypted
       secrets in the repo can't be decrypted anymore and have to be issued
