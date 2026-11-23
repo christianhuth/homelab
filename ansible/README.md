@@ -14,8 +14,8 @@ Proxmox). Everything above that layer is meant to run on Kubernetes.
    themselves: the dev shell reinstalls them into `collections/` (not in git)
    whenever `requirements.yml` changed since the last install. To change a
    collection or its version, edit `requirements.yml` only.
-3. Plug in the YubiKey. Every run decrypts the secrets once and asks for its
-   PIN (see [../security/SOPS.md](../security/SOPS.md)).
+3. Plug in the YubiKey. Every run decrypts the secrets with it, without PIN
+   or touch (see [../security/SOPS.md](../security/SOPS.md)).
 
 ## MikroTik access (once per device, by hand)
 
