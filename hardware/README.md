@@ -64,6 +64,13 @@ leaves the rack.
   5 A), so the JetKVM can switch the mini PC's power and power-cycle it.
 - The extension takes 5 V on its own USB-C port and powers the JetKVM through
   the extension cable. That keeps the JetKVM up while the mini PC is off.
+- **USB Audio stays off** (*Settings → Hardware*). With it on, firmware 0.5.10
+  drops a mounted virtual medium as soon as the booted kernel takes over USB,
+  so an installer started from a mounted ISO stops with "no device with valid
+  ISO found". The fix for the USB endpoint behind it didn't make it into
+  0.5.10 ([#1768](https://github.com/jetkvm/kvm/issues/1768), earlier
+  [#1634](https://github.com/jetkvm/kvm/issues/1634)); check again after a
+  firmware update.
 
 ### MikroTik CRS310-8G+2S+ (x2)
 
