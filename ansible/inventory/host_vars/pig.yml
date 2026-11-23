@@ -1,0 +1,4 @@
+# PiG runs AdGuard Home (network/dns). adguard.lab.christianhuth.dev names its
+# web UI, next to pig.lab.christianhuth.dev for the Pi (playbooks/dns.yml).
+dns_aliases:
+  - adguard

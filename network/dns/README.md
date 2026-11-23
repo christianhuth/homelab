@@ -47,6 +47,25 @@ home or over VPN, no external-dns support without a community webhook) and an
 own authoritative DNS server (one more service, which would also have to run
 outside the cluster).
 
+## AdGuard Home on PiG
+
+Set up by hand for now, in its web UI (`http://192.168.0.53`). Moving it to
+Ansible is in [../../TODO.md](../../TODO.md), together with a certificate:
+`adguard.lab.christianhuth.dev` points to PiG as well, but like every name
+under `.dev` it only opens in a browser once AdGuard Home serves a valid
+certificate. Settings the lab depends on:
+
+- **Upstream mode: "Load-balancing" or "Parallel requests", not "Fastest IP
+  address"** (*Settings → DNS settings → Upstream DNS servers*). With
+  "Fastest IP address", AdGuard Home tests every address in an answer and
+  passes on only the quickest one. A name with several A records, such as
+  `pve.lab.christianhuth.dev` (one per Proxmox node), then resolves to a
+  single node, and clients can't fall back to another one when it is down.
+  It hits every such name, `cloudflare.com` included.
+
+  Check: `dig +short pve.lab.christianhuth.dev @192.168.0.53` lists all three
+  nodes.
+
 ## Open
 
 - **A second resolver.** The Pi is the only DNS server, so if it fails, the
