@@ -1,0 +1,15 @@
+# Configures Proxmox VE on the nodes once they are installed
+# (playbooks/proxmox-isos.yml): roles/proxmox. Ansible logs in as root with
+# the homelab key, so the YubiKey has to be plugged in.
+#
+# One node at a time: a change that breaks a node stops the run before it
+# reaches the next one, so the cluster keeps its quorum. A node also only
+# joins the cluster once the one before it is in.
+#
+# Dry run: --check --diff
+- name: Proxmox VE on the nodes
+  hosts: proxmox
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox

@@ -19,5 +19,11 @@
       - "{{ cert_fqdn }}"
       - "{{ check_port }}"
   delegate_to: localhost
+  # Right after a new certificate, a device can still serve the old one for a
+  # few seconds (Proxmox reloads pveproxy's workers one by one).
+  register: tls_check
+  until: tls_check.rc == 0
+  retries: 5
+  delay: 3
   changed_when: false
   when: not acme_staging | bool # the staging CA is not trusted

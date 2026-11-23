@@ -1,0 +1,144 @@
+# Let's Encrypt certificates for the web UI, from Proxmox's own ACME client
+# with the DNS-01 challenge at Cloudflare. Every node gets one for all its
+# names (dns_names: m5-0N, pve-0N, pve). Proxmox renews them itself
+# (pve-daily-update, within 30 days of expiry); Ansible sets that up and orders
+# a certificate when a node serves none that validates.
+#
+# The account and the plugin live in /etc/pve, which the cluster shares, and a
+# joining node's /etc/pve gets replaced: hence this comes after the cluster.
+# The plugin keeps the Cloudflare token on the nodes in plain text
+# (/etc/pve/priv/acme/plugins.cfg), since every renewal needs it.
+#
+# Staging CA first: -e acme_staging=true (an account of its own).
+
+- name: Read the ACME accounts
+  ansible.builtin.command:
+    argv: [pvesh, get, /cluster/acme/account, --output-format, json]
+  register: acme_accounts
+  changed_when: false
+  check_mode: false
+
+- name: Register the ACME account
+  when: proxmox_acme_account not in (acme_accounts.stdout | from_json | map(attribute='name'))
+  block:
+    # Passing the terms' URL on registration means agreeing to them.
+    - name: Read the CA's terms of service
+      ansible.builtin.command:
+        argv: [pvesh, get, /cluster/acme/tos, --directory, "{{ acme_directory }}", --output-format, json]
+      register: acme_tos
+      changed_when: false
+      check_mode: false
+
+    - name: Start registering the ACME account
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - create
+          - /cluster/acme/account
+          - --name
+          - "{{ proxmox_acme_account }}"
+          - --contact
+          - "{{ proxmox_acme_contact }}"
+          - --directory
+          - "{{ acme_directory }}"
+          - --tos_url
+          - "{{ acme_tos.stdout | from_json }}"
+      register: acme_registration
+      changed_when: true
+
+    - name: Wait for the registration
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ acme_registration.stdout }}"
+      when: acme_registration is not skipped
+
+# The plugin's configuration: key=value lines for acme.sh's Cloudflare script
+# (dns_cf). The API takes it base64url-encoded, the way `pvenode acme plugin
+# add --data <file>` sends it, and returns it decoded.
+- name: Cloudflare plugin
+  vars:
+    plugin_config: CF_Token={{ cloudflare_api_token }}
+    plugin_data: "{{ plugin_config | b64encode | replace('+', '-') | replace('/', '_') | regex_replace('=+$', '') }}"
+    plugin_current: >-
+      {{ acme_plugins.stdout | from_json | selectattr('plugin', 'eq', proxmox_acme_plugin) | first | default({}) }}
+  block:
+    - name: Read the ACME plugins
+      ansible.builtin.command:
+        argv: [pvesh, get, /cluster/acme/plugins, --output-format, json]
+      register: acme_plugins
+      changed_when: false
+      check_mode: false
+      no_log: true # the plugin's data holds the token
+
+    - name: Add the Cloudflare plugin, or update its token
+      ansible.builtin.command:
+        argv: >-
+          {{ (['pvesh', 'create', '/cluster/acme/plugins', '--id', proxmox_acme_plugin, '--type', 'dns']
+              if plugin_current == {} else
+              ['pvesh', 'set', '/cluster/acme/plugins/' ~ proxmox_acme_plugin])
+             + ['--api', 'cf', '--data', plugin_data] }}
+      when: plugin_current.api | default('') != 'cf' or plugin_current.data | default('') != plugin_config
+      changed_when: true
+      no_log: true
+
+- name: The node's names and its account
+  vars:
+    acme_names: "{{ dns_names | map('regex_replace', '$', '.' ~ lab_domain) | list }}"
+    # acme: the account; acmedomain0, 1, ...: one name each, with the plugin
+    acme_wanted: >-
+      {{ {'acme': 'account=' ~ proxmox_acme_account}
+         | combine(dict(range(acme_names | length) | map('string') | map('regex_replace', '^', 'acmedomain')
+                        | zip(acme_names | map('regex_replace', '^', 'domain=')
+                                         | map('regex_replace', '$', ',plugin=' ~ proxmox_acme_plugin)))) }}
+    acme_current: "{{ node_config.stdout | from_json }}"
+    acme_stale: "{{ acme_current.keys() | select('match', '^acmedomain') | reject('in', acme_wanted) | list }}"
+  block:
+    - name: Read the node's configuration
+      ansible.builtin.command:
+        argv: [pvesh, get, "/nodes/{{ inventory_hostname }}/config", --output-format, json]
+      register: node_config
+      changed_when: false
+      check_mode: false
+
+    - name: Set the node's names and account
+      ansible.builtin.command:
+        cmd: >-
+          pvenode config set
+          {% for key, value in acme_wanted.items() %} --{{ key }} {{ value | quote }}{% endfor %}
+          {% if acme_stale %} --delete {{ acme_stale | join(',') }}{% endif %}
+      when: >-
+        acme_stale | length > 0
+        or acme_wanted != (acme_current | dict2items | selectattr('key', 'in', acme_wanted) | items2dict)
+      changed_when: true
+
+    # Connects to pveproxy itself (8006); 443 only redirects there.
+    - name: Does the node need a certificate?
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/acme-check.yml"
+      vars:
+        cert_fqdn: "{{ acme_names | first }}"
+        cert_names: "{{ acme_names }}"
+        check_host: "{{ ansible_host }}"
+        check_port: 8006
+
+- name: Order the certificate
+  when: cert_needed
+  block:
+    # --force replaces a certificate the node already has, e.g. a staging one.
+    # Proxmox reloads pveproxy with the new certificate when done.
+    - name: Start ordering the certificate
+      ansible.builtin.command:
+        argv: [pvesh, create, "/nodes/{{ inventory_hostname }}/certificates/acme/certificate", --force, "1"]
+      register: acme_order
+      changed_when: true
+
+    - name: Wait for the certificate
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ acme_order.stdout }}"
+      when: acme_order is not skipped
+
+- name: Check the web UI's certificate
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/tasks/tls-check.yml"
+  vars:
+    cert_fqdn: "{{ inventory_hostname }}.{{ lab_domain }}"
+    check_port: 443

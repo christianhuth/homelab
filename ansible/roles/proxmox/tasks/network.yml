@@ -1,0 +1,18 @@
+# vmbr0 on nic0 stays as the installer set it up; nic1 gets the node's
+# storage address (Ceph, corosync's second link). See
+# platforms/proxmox/README.md.
+- name: Write the network configuration
+  ansible.builtin.template:
+    src: interfaces.j2
+    dest: /etc/network/interfaces
+    mode: "0644"
+  notify: Reload the network
+
+- name: Set the DNS server
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    content: |
+      # Managed by Ansible (roles/proxmox)
+      search {{ lab_domain }}
+      nameserver {{ dns_server }}
+    mode: "0644"

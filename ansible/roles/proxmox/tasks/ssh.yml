@@ -1,0 +1,25 @@
+# root's SSH keys from proxmox_root_ssh_keys. The installer puts them in
+# already; this keeps them current when a key changes, without a reinstall.
+# /root/.ssh/authorized_keys links to /etc/pve/priv/authorized_keys, which the
+# nodes of a cluster share. The nodes' own keys in it (root@m5-0N) stay.
+- name: Add the homelab keys
+  ansible.builtin.lineinfile:
+    path: /root/.ssh/authorized_keys
+    line: "{{ item }}"
+  loop: "{{ proxmox_root_ssh_keys }}"
+
+- name: Read the authorized keys
+  ansible.builtin.slurp:
+    src: /root/.ssh/authorized_keys
+  register: authorized_keys
+
+# A key that was replaced, or whose options changed. Only lines with
+# homelab-admin (the keys' comment) in them.
+- name: Remove homelab keys that are no longer listed
+  ansible.builtin.lineinfile:
+    path: /root/.ssh/authorized_keys
+    line: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ (authorized_keys.content | b64decode).splitlines()
+       | select('search', 'homelab-admin') | reject('in', proxmox_root_ssh_keys) | list }}

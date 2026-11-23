@@ -1,0 +1,26 @@
+# Proxmox VE on the nodes, after the installation (playbooks/proxmox-isos.yml).
+# Every part has its own tag, so it can run on its own:
+#   ansible-playbook ansible/playbooks/proxmox.yml --tags webui
+- name: SSH keys for root
+  ansible.builtin.import_tasks: ssh.yml
+  tags: ssh
+
+- name: Package repositories
+  ansible.builtin.import_tasks: repositories.yml
+  tags: repositories
+
+- name: Network
+  ansible.builtin.import_tasks: network.yml
+  tags: network
+
+- name: Web UI on port 443
+  ansible.builtin.import_tasks: webui.yml
+  tags: webui
+
+- name: Cluster
+  ansible.builtin.import_tasks: cluster.yml
+  tags: cluster
+
+- name: Let's Encrypt certificates
+  ansible.builtin.import_tasks: acme.yml
+  tags: acme

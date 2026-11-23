@@ -26,6 +26,36 @@ proxmox_gateway: 192.168.60.1
 proxmox_boot_disk_model: "*AirDisk*"
 # root logs in with the homelab SSH key. Its private part lives on the
 # YubiKey (resident FIDO2 key, application ssh:homelab); see
-# platforms/proxmox/README.md. The public part goes here.
+# platforms/proxmox/README.md. The public part goes here, with
+# no-touch-required in front: the key signs without a touch, and sshd only
+# accepts that with this option. The installer puts these lines in, and
+# roles/proxmox (tag ssh) keeps them current: it removes every other line with
+# homelab-admin in it, so give every key that comment.
 proxmox_root_ssh_keys:
-  - sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAII65HzlgyfGSoFkjuR4/brMQ50wRlssAk2s6Aa230Ft4AAAAC3NzaDpob21lbGFi homelab-admin (YubiKey)
+  - no-touch-required sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIGkWBF+oKZOsZHcTYp1phC7eH94BAwxANVmRG8hfs+KqAAAAC3NzaDpob21lbGFi homelab-admin
+
+# Configuration (playbooks/proxmox.yml, roles/proxmox)
+# Ansible logs in as root with the homelab key (above), and only with that
+# key, not whatever else sits in the agent.
+# accept-new trusts a node's host key on first contact and rejects a changed
+# one: after a reinstall, remove the old one with ssh-keygen -R <address>.
+ansible_user: root
+# Debian's Python, as Proxmox VE ships it.
+ansible_python_interpreter: /usr/bin/python3
+ansible_ssh_private_key_file: ~/.ssh/homelab
+ansible_ssh_extra_args: -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new
+# Debian release under Proxmox VE 9, and the Ceph release (pveceph's default
+# in 9.2). Both name the package repositories.
+proxmox_debian_release: trixie
+proxmox_ceph_release: tentacle
+# The cluster of all nodes. The first node in the group creates it, the others
+# join it.
+proxmox_cluster_name: lab
+proxmox_cluster_founder: "{{ groups['proxmox'] | first }}"
+# Let's Encrypt for the web UI, through Proxmox's ACME client and the same
+# Cloudflare token as playbooks/dns.yml. One account per CA, so a staging run
+# (-e acme_staging=true) doesn't touch the production one. Proxmox requires a
+# contact; Let's Encrypt sends no expiry mails anymore, so no personal address.
+proxmox_acme_account: "{{ 'letsencrypt-staging' if acme_staging | bool else 'letsencrypt' }}"
+proxmox_acme_contact: "{{ proxmox_mailto }}"
+proxmox_acme_plugin: cloudflare

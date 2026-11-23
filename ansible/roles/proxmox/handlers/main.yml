@@ -1,0 +1,12 @@
+# ifreload applies only what changed; an unchanged vmbr0 keeps running.
+- name: Reload the network
+  ansible.builtin.command:
+    argv: [ifreload, --all]
+  changed_when: true
+
+# What webui-redirect.service does on reload. A changed service file needs
+# nothing here: "Load the redirect" reloads systemd on every run.
+- name: Reload the web UI redirect
+  ansible.builtin.command:
+    argv: [nft, --file, /etc/webui-redirect.nft]
+  changed_when: true

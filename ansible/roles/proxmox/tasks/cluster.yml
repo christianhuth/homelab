@@ -1,0 +1,84 @@
+# The nodes form one cluster (proxmox_cluster_name). The first node of the
+# group creates it; the others join it through Proxmox's API, like "Join
+# Cluster" in the web UI. The playbook runs one node at a time (serial: 1),
+# so a node only joins once the one before it is in.
+#
+# Corosync gets two links: link0 over nic0 (vmbr0), link1 over nic1 (storage)
+# as the fallback. Without priorities, corosync uses the lower link number
+# first.
+#
+# Taking a node out of the cluster again isn't part of this: that means
+# pvecm delnode on another node, and reinstalling the node.
+- name: Look for the cluster configuration
+  ansible.builtin.stat:
+    path: /etc/pve/corosync.conf
+  register: corosync_conf
+
+- name: Create the cluster
+  ansible.builtin.command:
+    argv: [pvecm, create, "{{ proxmox_cluster_name }}", --link0, "{{ ansible_host }}", --link1, "{{ storage_ip }}"]
+  when:
+    - inventory_hostname == proxmox_cluster_founder
+    - not corosync_conf.stat.exists
+  changed_when: true
+
+- name: Join the cluster
+  when:
+    - inventory_hostname != proxmox_cluster_founder
+    - not corosync_conf.stat.exists
+  block:
+    # The joining node checks the founder's API certificate against this
+    # fingerprint: the custom one (Let's Encrypt) if there is one.
+    - name: Read the founder's certificates
+      ansible.builtin.command:
+        argv: [pvenode, cert, info, --output-format, json]
+      delegate_to: "{{ proxmox_cluster_founder }}"
+      register: founder_certificates
+      changed_when: false
+      check_mode: false
+
+    # This only starts the join as a Proxmox task in the background (like the
+    # web UI does); task.yml waits for it. pvesh only takes the password as an
+    # argument, and no_log keeps it out of the output.
+    - name: Start joining the cluster
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - create
+          - /cluster/config/join
+          - --hostname
+          - "{{ hostvars[proxmox_cluster_founder].ansible_host }}"
+          - --fingerprint
+          - "{{ certificates['pveproxy-ssl.pem'] | default(certificates['pve-ssl.pem']) }}"
+          - --password
+          - "{{ proxmox_root_password }}"
+          - --link0
+          - "{{ ansible_host }}"
+          - --link1
+          - "{{ storage_ip }}"
+      vars:
+        certificates: "{{ founder_certificates.stdout | from_json | items2dict(key_name='filename', value_name='fingerprint') }}"
+      register: join
+      changed_when: true
+      failed_when: join.stdout is not search('UPID:')
+      no_log: true
+
+    - name: Wait for the join
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ join.stdout }}"
+      when: join is not skipped
+
+# Proxmox's own view of the quorum (pmxcfs), which is what a join checks. It
+# lags a few seconds behind corosync's (pvecm status) after a change.
+- name: Wait until the cluster has quorum
+  ansible.builtin.command:
+    argv: [pvesh, get, /cluster/status, --output-format, json]
+  register: cluster_status
+  until: >-
+    cluster_status.rc == 0
+    and (cluster_status.stdout | from_json | selectattr('type', 'eq', 'cluster')
+         | map(attribute='quorate') | first | default(0)) == 1
+  retries: 30
+  delay: 2
+  changed_when: false

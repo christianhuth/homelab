@@ -41,13 +41,20 @@
       on the devices: renewal happens on the device, and there is no token on
       it. See the [feature request](https://forum.mikrotik.com/t/feature-request-letsencrypt-certs-via-dns-challenge/182634).
 
-- [ ] **Install Proxmox.**
-      - BIOS settings on all nodes
-        ([platforms/proxmox](platforms/proxmox/README.md)).
-      - Disk info from one node via the installer's debug shell (`lsblk`,
-        `udevadm info` for `ID_PATH` and `ID_MODEL`).
-      - Then `playbooks/proxmox-isos.yml`, and the installation through the
-        JetKVMs.
+- [ ] **Proxmox without the Cloudflare token (DNS-PERSIST-01).** Proxmox
+      renews its certificates itself through DNS-01, where every order needs a
+      new TXT record. So the Cloudflare token sits on every node
+      (`/etc/pve/priv/acme/plugins.cfg`), and it can change every record in
+      `christianhuth.dev`. With DNS-PERSIST-01, one fixed TXT record per name
+      (`_validation-persist.<name>`, naming `letsencrypt.org` and Proxmox's
+      ACME account) replaces the changing ones: `playbooks/dns.yml` would set
+      it once, and the plugin with the token could go from the nodes. Needs
+      both:
+      - Let's Encrypt in production: planned for Q2 2026, on hold since June
+        2026 until the draft changes
+        ([status](https://community.letsencrypt.org/t/dns-persist-01-deployment-status-and-timeline/246468));
+      - Proxmox's ACME client, which so far does HTTP-01 and DNS-01 (acme.sh
+        plugins) only.
 
 - [ ] **Certificates for the JetKVMs.** `jk-01..03.lab.christianhuth.dev`
       resolve, but the browser blocks the names: `.dev` is HSTS-preloaded and

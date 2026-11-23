@@ -1,0 +1,21 @@
+# Managed by Ansible (roles/proxmox). Changes made in the web UI get
+# overwritten on the next run.
+
+auto lo
+iface lo inet loopback
+
+iface nic0 inet manual
+
+auto vmbr0
+iface vmbr0 inet static
+	address {{ ansible_host }}/24
+	gateway {{ proxmox_gateway }}
+	bridge-ports nic0
+	bridge-stp off
+	bridge-fd 0
+
+auto nic1
+iface nic1 inet static
+	address {{ storage_ip }}/24
+
+source /etc/network/interfaces.d/*

@@ -1,0 +1,31 @@
+# Waits for a Proxmox task that pvesh started in the background: for jobs like
+# a cluster join or a certificate order, pvesh only prints the task's ID and
+# returns. Fails with the task's log unless it ended with OK.
+#
+# In: pve_task_output (pvesh's output, which holds the task's ID)
+
+- name: Wait for the Proxmox task
+  vars:
+    pve_task: "{{ pve_task_output | regex_search('UPID:\\S+') }}"
+  block:
+    # pvenode can fail in between, e.g. while a join restarts pve-cluster.
+    - name: Wait for the Proxmox task to finish
+      ansible.builtin.command:
+        argv: [pvenode, task, status, "{{ pve_task }}", --output-format, json]
+      register: pve_task_status
+      until: pve_task_status.rc == 0 and (pve_task_status.stdout | from_json).status == 'stopped'
+      retries: 150
+      delay: 2
+      changed_when: false
+
+    - name: Read the task's log
+      ansible.builtin.command:
+        argv: [pvenode, task, log, "{{ pve_task }}"]
+      register: pve_task_log
+      changed_when: false
+      when: (pve_task_status.stdout | from_json).exitstatus != 'OK'
+
+    - name: The task ended with OK
+      ansible.builtin.fail:
+        msg: "{{ pve_task_log.stdout_lines }}"
+      when: (pve_task_status.stdout | from_json).exitstatus != 'OK'

@@ -1,0 +1,31 @@
+# The nodes have no subscription. The installer sets up Proxmox's enterprise
+# repositories, which refuse apt without one; the free ones replace them.
+- name: Remove the enterprise repository
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/pve-enterprise.sources
+    state: absent
+  register: enterprise_repository
+
+# ceph.sources comes from the installer too (enterprise); this overwrites it.
+- name: Add the no-subscription repositories
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/{{ item.file }}.sources
+    content: |
+      # Managed by Ansible (roles/proxmox)
+      Types: deb
+      URIs: http://download.proxmox.com/debian/{{ item.path }}
+      Suites: {{ proxmox_debian_release }}
+      Components: {{ item.component }}
+      Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+    mode: "0644"
+  loop:
+    - {file: proxmox, path: pve, component: pve-no-subscription}
+    - {file: ceph, path: "ceph-{{ proxmox_ceph_release }}", component: no-subscription}
+  loop_control:
+    label: "{{ item.file }}"
+  register: free_repositories
+
+- name: Update the package lists
+  ansible.builtin.apt:
+    update_cache: true
+  when: enterprise_repository is changed or free_repositories is changed

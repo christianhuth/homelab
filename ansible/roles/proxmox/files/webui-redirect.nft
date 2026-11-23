@@ -1,0 +1,15 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible (roles/proxmox), loaded by webui-redirect.service:
+# port 443 to the web UI on 8006.
+#
+# Creating, deleting and defining the table again replaces it in one step, so
+# loading the file twice doesn't add the rule twice.
+table inet webui-redirect
+delete table inet webui-redirect
+
+table inet webui-redirect {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+		tcp dport 443 redirect to :8006
+	}
+}

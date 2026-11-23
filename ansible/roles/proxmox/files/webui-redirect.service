@@ -1,0 +1,14 @@
+# Managed by Ansible (roles/proxmox): the web UI on port 443 as well as 8006.
+# Touches only its own nftables table, never the rest of the ruleset.
+[Unit]
+Description=Redirect port 443 to the Proxmox VE web UI on 8006
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft --file /etc/webui-redirect.nft
+ExecReload=/usr/sbin/nft --file /etc/webui-redirect.nft
+ExecStop=/usr/sbin/nft delete table inet webui-redirect
+
+[Install]
+WantedBy=multi-user.target

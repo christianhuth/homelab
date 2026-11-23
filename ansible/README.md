@@ -68,8 +68,9 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `inventory/group_vars/mikrotik.yml`           | how Ansible reaches the MikroTiks (SSH and API), admin networks, services |
 | `inventory/host_vars/busquets.yml`            | busquets' transition gateways and DHCP networks                |
 | `inventory/host_vars/nas.yml`                 | DSM's API port and user, the NAS's services and their ports    |
-| `inventory/group_vars/proxmox.yml`            | Proxmox installation: ISO version, keyboard, disk, root's SSH key |
+| `inventory/group_vars/proxmox.yml`            | Proxmox: installation (ISO version, keyboard, disk, root's SSH key), how Ansible logs in to the nodes, repositories |
 | `playbooks/`                                  | one playbook per job                                           |
+| `roles/proxmox/`                              | Proxmox VE on the nodes, used by `playbooks/proxmox.yml`; one task file and one tag per part |
 
 ## Secrets
 
@@ -90,6 +91,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `playbooks/mikrotik-certs.yml` | Let's Encrypt certificates for the MikroTiks (DNS-01 at Cloudflare, upload over SSH), for WebFig and the API; renews 30 days before expiry |
 | `playbooks/nas-certs.yml` | the NAS behind its names: Let's Encrypt certificate for `nas.lab.christianhuth.dev` and `*.nas.lab.christianhuth.dev` (DSM's default certificate), and one rule in DSM's reverse proxy per service in `nas_services` |
 | `playbooks/proxmox-isos.yml` | one installation ISO per Proxmox node (Proxmox VE + answer file), in `platforms/proxmox/isos/`; see [../platforms/proxmox](../platforms/proxmox/README.md) |
+| `playbooks/proxmox.yml` | Proxmox VE on the installed nodes (`roles/proxmox`): root's SSH keys, free package repositories, nic1's storage address, DNS server, the web UI on port 443, the cluster `lab`, Let's Encrypt certificates that Proxmox renews itself; one node at a time |
 | `playbooks/tasks/` | shared steps: `acme-check.yml` (does a device need a new certificate?), `acme-certificate.yml` (order one via DNS-01), `tls-check.yml` (does it validate?) |
 | `playbooks/mikrotik.yml` | over the API: identity, IPv6 off, services, the `ansible` user's networks; on busquets the transition gateways, a DHCP network for `192.168.10.0/24` and fixed leases for the JetKVMs |
 | `playbooks/mikrotik-update.yml` | RouterOS and RouterBOARD firmware to `routeros_version`, over SSH; switches first, one at a time, the router last |
@@ -102,4 +104,5 @@ ansible-playbook ansible/playbooks/mikrotik-certs.yml -e acme_staging=true   # t
 ansible-playbook ansible/playbooks/mikrotik-certs.yml
 ansible-playbook ansible/playbooks/nas-certs.yml
 ansible-playbook ansible/playbooks/mikrotik-update.yml --check   # which device would go to which version
+ansible-playbook ansible/playbooks/proxmox.yml --check --diff   # what would change on the nodes
 ```

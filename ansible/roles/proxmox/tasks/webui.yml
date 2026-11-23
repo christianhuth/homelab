@@ -1,0 +1,44 @@
+# pveproxy listens on 8006 only, and its port can't be changed. An nftables
+# rule redirects 443 there, so the web UI also answers at
+# https://<name>.lab.christianhuth.dev without a port.
+#
+# The rule sits in a table of its own, loaded by a service of its own.
+# Debian's nftables.service is left alone: it flushes the whole ruleset when
+# stopped, and with it Proxmox's firewall rules.
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    cache_valid_time: 3600
+
+- name: Write the redirect
+  ansible.builtin.copy:
+    src: webui-redirect.nft
+    dest: /etc/webui-redirect.nft
+    mode: "0644"
+    validate: nft --check --file %s
+  notify: Reload the web UI redirect
+
+- name: Write the service that loads it
+  ansible.builtin.copy:
+    src: webui-redirect.service
+    dest: /etc/systemd/system/webui-redirect.service
+    mode: "0644"
+  register: webui_service
+
+- name: Load the redirect, now and at every boot
+  ansible.builtin.systemd_service:
+    name: webui-redirect
+    enabled: true
+    state: started
+    daemon_reload: true
+  # A dry run before the first real one has no service to look at yet.
+  when: not (ansible_check_mode and webui_service is changed)
+
+# The redirect only applies to traffic from other machines, so this checks
+# from the laptop. The certificate comes later (acme), hence no validation.
+- name: The web UI answers on port 443
+  ansible.builtin.uri:
+    url: https://{{ ansible_host }}/
+    validate_certs: false
+  delegate_to: localhost
+  changed_when: false
