@@ -16,3 +16,20 @@
       search {{ lab_domain }}
       nameserver {{ dns_server }}
     mode: "0644"
+
+# IPv6 is off in the whole network (network/ip-plan), but the nodes still give
+# every interface a link-local address. Off on all of them, and on interfaces
+# that come later (default), except the loopback: postfix and other local
+# services listen on ::1 too. VMs on the bridges aren't affected; this only
+# concerns the node's own addresses.
+- name: Turn IPv6 off, except on the loopback
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-ipv6-off.conf
+    content: |
+      # Managed by Ansible (roles/proxmox). The order matters: "all" also
+      # switches lo off, the last line switches it on again.
+      net.ipv6.conf.all.disable_ipv6 = 1
+      net.ipv6.conf.default.disable_ipv6 = 1
+      net.ipv6.conf.lo.disable_ipv6 = 0
+    mode: "0644"
+  notify: Apply the IPv6 settings

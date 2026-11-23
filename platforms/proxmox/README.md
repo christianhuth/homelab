@@ -107,7 +107,9 @@ with the homelab key. After a reinstall, remove the node's old host key first
   `no-subscription`) instead of the enterprise ones from the installer.
 - **Network:** `/etc/network/interfaces` as a whole: `vmbr0` as the installer
   set it up, nic1 with the storage address. Changes made in the web UI get
-  overwritten. Plus PiG as the DNS server.
+  overwritten. Plus PiG as the DNS server, and IPv6 off on the nodes' own
+  interfaces, as in the rest of the network, except the loopback (postfix
+  listens on `::1`).
 - **Web UI on port 443:** the table `inet webui-redirect`, loaded by
   `webui-redirect.service`. Both touch only that table; Debian's
   `nftables.service` stays off, because stopping it flushes every rule,
