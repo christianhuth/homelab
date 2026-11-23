@@ -1,22 +1,26 @@
 # To do
 
-- [ ] **AdGuard Home on PiG as code, next.** It is set up by hand in its web
-      UI (see [network/dns](network/dns/README.md#adguard-home-on-pig)), so a
-      new SD card means clicking it together again. It also has updates
-      waiting: don't install them by hand, take them as the occasion to build
-      it from scratch with Ansible: the installation, its configuration
-      (`AdGuardHome.yaml`: upstreams and their mode, filter lists, clients) and
-      the admin login in SOPS. To decide first: how it runs (AdGuard's binary
-      as a systemd service, or a container), and whether the second resolver
-      from [network/dns](network/dns/README.md#open) comes along.
-
-      With it, a Let's Encrypt certificate for `adguard.lab.christianhuth.dev`
-      (the DNS record exists; until then the browser blocks the name, `.dev`
-      is HSTS-preloaded). AdGuard Home has no ACME client, so Ansible orders
-      it (`playbooks/tasks/acme-*.yml`) and hands it over, through AdGuard's
-      API (`/control/tls/configure`) or as files named in `AdGuardHome.yaml`,
-      and renews it by running again, like the NAS. With HTTPS on, AdGuard
-      also answers DNS over HTTPS and TLS under that name.
+- [ ] **PiG's OS from the repo.** AdGuard Home is in Ansible
+      (`playbooks/adguard.yml`), but the Raspberry Pi OS below it is still the
+      one set up by hand. Rebuild it from the repo once a fresh SD card is
+      possible; with a second card, the home is without DNS only for the
+      swap:
+      - an image playbook like `proxmox-isos.yml`: Raspberry Pi OS Lite
+        (arm64) with a pinned version and checksum, plus cloud-init's
+        `user-data` and `network-config` for the boot partition (hostname,
+        fixed address 192.168.0.53, no password login over SSH);
+      - users: `ansible` for Ansible, with the homelab key and sudo with a
+        password (`pig_sudo_password` becomes its password); `huthcn` with
+        the homelab key instead of the personal key it has now;
+      - automatic updates with unattended-upgrades, for Debian and the
+        Raspberry Pi repo: installed at a fixed time (a drop-in for
+        `apt-daily-upgrade.timer`, e.g. 03:30, without random delay), and a
+        reboot only when an update needs one, at a fixed time
+        (`Unattended-Upgrade::Automatic-Reboot-Time "04:00"`). This part can
+        also come before the rebuild;
+      - then `playbooks/adguard.yml`. The AdGuard Home from its install script
+        (`/opt/AdGuardHome`, service `AdGuardHome`), kept as the way back,
+        goes with the old card.
 
 - [ ] **Plex under its new name.** The NAS has its Let's Encrypt certificate,
       and `https://plex.nas.lab.christianhuth.dev` works. Plex only hands that
@@ -79,6 +83,9 @@
         tool; that also needs a local password on every JetKVM.
 
 - [ ] **Renew the certificates by mid-January 2027.** The MikroTiks' expire on
-      2027-02-18. Run `ansible-playbook ansible/playbooks/mikrotik-certs.yml`
-      and `ansible-playbook ansible/playbooks/nas-certs.yml`; both only renew
-      within 30 days of expiry, so running them more often does no harm.
+      2027-02-18, the NAS's and AdGuard Home's around the same time. Run
+      `ansible-playbook ansible/playbooks/mikrotik-certs.yml`,
+      `ansible-playbook ansible/playbooks/nas-certs.yml` and
+      `ansible-playbook ansible/playbooks/adguard.yml`; they only renew within
+      30 days of expiry, so running them more often does no harm. The Proxmox
+      nodes renew theirs themselves.
