@@ -1,18 +1,9 @@
 # To do
 
-- [ ] **NAS certificate, from Monday 2026-11-23 around 07:40.** Let's
-      Encrypt's limit of 5 certificates per week for the same names
-      (`nas.lab.christianhuth.dev` + `*.nas.lab.christianhuth.dev`) is used up
-      until then. Meanwhile DSM serves the staging certificate
-      (`https://192.168.0.55:5001` works after a warning). Then:
-      - `ansible-playbook ansible/playbooks/nas-certs.yml`: replaces the
-        staging certificate, keeps DSM's assignments, checks DSM and every
-        service.
-      - In Plex: *Settings → Network → Custom server access URLs*:
-        `https://plex.nas.lab.christianhuth.dev:443`.
-
-      Don't run it earlier: Let's Encrypt answers 429, and the playbook
-      silently retries for about 20 minutes at "Order the certificate".
+- [ ] **Plex under its new name.** The NAS has its Let's Encrypt certificate,
+      and `https://plex.nas.lab.christianhuth.dev` works. Plex only hands that
+      address to its apps once it is set in Plex itself: *Settings → Network →
+      Custom server access URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 
 - [ ] **Second YubiKey as a backup for the SOPS key.** For now the age key
       exists only on one YubiKey. If that stick gets lost, the encrypted
@@ -59,10 +50,15 @@
 - [ ] **Certificates for the JetKVMs.** `jk-01..03.lab.christianhuth.dev`
       resolve, but the browser blocks the names: `.dev` is HSTS-preloaded and
       the JetKVMs have no valid certificate, so for now they are reached by IP
-      (`http://192.168.10.21` etc.). Find out whether the JetKVM firmware
-      takes a certificate of its own (HTTPS settings, or an API to upload
-      one). If it does, give them Let's Encrypt certificates through Ansible,
-      like the MikroTiks and the NAS (`playbooks/tasks/acme-*.yml`).
+      (`http://192.168.10.21` etc.). The firmware does take a certificate of
+      its own: *Settings → Access → HTTPS Mode: Custom*, certificate and key
+      pasted in. Through the API that is the RPC `setTLSState`, which runs
+      over a WebRTC data channel, not plain HTTP. To decide:
+      - by hand: a Let's Encrypt certificate from Ansible
+        (`playbooks/tasks/acme-*.yml`), pasted in every few months;
+      - automated: Ansible calls the RPC through
+        [jetkvm-cli](https://github.com/ehrlich-b/jetkvm-cli), a small Go
+        tool; that also needs a local password on every JetKVM.
 
 - [ ] **Renew the certificates by mid-January 2027.** The MikroTiks' expire on
       2027-02-18. Run `ansible-playbook ansible/playbooks/mikrotik-certs.yml`
