@@ -36,6 +36,17 @@
         data:
           - disable-ipv6: true
 
+    # Until the VLANs exist, several subnets share one bridge. busquets would
+    # tell hosts via ICMP redirect to reach each other directly; then every
+    # connection between two subnets runs one way through busquets and the
+    # other way past it, and busquets drops the half it sees as invalid.
+    # RouterOS 7 only applies this after a restart.
+    - name: No ICMP redirects
+      community.routeros.api_modify:
+        path: ip settings
+        data:
+          - send-redirects: false
+
     - name: Services
       community.routeros.api_modify:
         path: ip service
