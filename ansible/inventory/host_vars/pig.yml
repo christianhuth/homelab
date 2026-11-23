@@ -2,3 +2,54 @@
 # web UI, next to pig.lab.christianhuth.dev for the Pi (playbooks/dns.yml).
 dns_aliases:
   - adguard
+
+# For now Ansible logs in as huthcn, the user the Pi was set up with, using
+# whatever key the agent offers, and sudo asks for that user's password. Once
+# the Pi is rebuilt from the repo, a user of its own takes over (TODO.md).
+ansible_user: huthcn
+ansible_become_password: "{{ pig_sudo_password }}"
+ansible_python_interpreter: /usr/bin/python3
+
+# AdGuard Home (playbooks/adguard.yml, roles/adguard). An update: the version
+# and the sha256 of AdGuardHome_linux_arm64.tar.gz from the release's
+# checksums.txt. Since v1.0, minor releases may break things too: read the
+# release notes first.
+adguard_version: 1.0.0
+adguard_sha256: f5c331d29580726179d3119c0464ddacd6fdcd487a0a9e108532f58fdf772604
+
+# The web UI (and DNS over HTTPS) under adguard.lab.christianhuth.dev, with a
+# Let's Encrypt certificate for all of PiG's names. Login: this user with
+# adguard_admin_password (secrets).
+adguard_server_name: adguard.{{ lab_domain }}
+adguard_cert_names: "{{ [adguard_server_name] + (dns_names | map('regex_replace', '$', '.' ~ lab_domain) | reject('eq', adguard_server_name) | list) }}"
+adguard_admin_user: huthcn
+adguard_language: de
+adguard_theme: dark
+
+# Not "fastest_addr": that answers with only the fastest of several addresses
+# (network/dns/README.md).
+adguard_upstream_mode: load_balance
+adguard_upstreams:
+  - https://dns.quad9.net/dns-query
+  - https://dns.adguard-dns.com/dns-query
+# Plain addresses to resolve the upstreams' names with.
+adguard_bootstrap:
+  - 9.9.9.10
+  - 149.112.112.10
+  - 2620:fe::10
+  - 2620:fe::fe:10
+# When no upstream answers.
+adguard_fallback:
+  - 1.1.1.1
+  - 8.8.8.8
+  - 9.9.9.9
+
+adguard_filters:
+  - id: 1
+    name: AdGuard DNS filter
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt
+    enabled: true
+  - id: 2
+    name: AdAway Default Blocklist
+    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt
+    enabled: false

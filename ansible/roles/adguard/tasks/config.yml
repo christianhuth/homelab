@@ -1,0 +1,44 @@
+# AdGuardHome.yaml from the template. The admin password is stored as a
+# bcrypt hash; a new hash would differ on every run (random salt), so the
+# current one stays as long as it still matches adguard_admin_password.
+- name: Read the current configuration
+  ansible.builtin.slurp:
+    src: "{{ adguard_dir }}/AdGuardHome.yaml"
+  register: adguard_config_current
+  failed_when: false
+  no_log: true # holds the password hash
+
+- name: Hash the admin password, or keep the hash that matches it
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - |
+        import bcrypt, json, sys
+        given = json.load(sys.stdin)
+        password, current = given["password"].encode(), given["current"]
+        try:
+            keep = bool(current) and bcrypt.checkpw(password, current.encode())
+        except ValueError:
+            keep = False
+        print(current if keep else bcrypt.hashpw(password, bcrypt.gensalt(rounds=10)).decode())
+    stdin: "{{ {'password': adguard_admin_password, 'current': current_hash} | to_json }}"
+  vars:
+    current_config: "{{ adguard_config_current.content | default('') | b64decode | from_yaml or {} }}"
+    current_hash: "{{ (current_config.users | default([{}]) | first).password | default('') }}"
+  delegate_to: localhost
+  become: false
+  register: adguard_password_hash
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Write the configuration
+  ansible.builtin.template:
+    src: AdGuardHome.yaml.j2
+    dest: "{{ adguard_dir }}/AdGuardHome.yaml"
+    owner: "{{ adguard_user }}"
+    group: "{{ adguard_user }}"
+    mode: "0600"
+  diff: false # would show the password hash
+  notify: Restart AdGuard Home

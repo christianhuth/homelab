@@ -10,8 +10,10 @@
   vars:
     secret_names:
       - acme_account_key
+      - adguard_admin_password
       - cloudflare_api_token
       - nas_ansible_password
+      - pig_sudo_password
       - proxmox_root_password
   tasks:
     - name: Collect the secrets that are not set or not decrypted

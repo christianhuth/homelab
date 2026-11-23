@@ -1,0 +1,76 @@
+- name: Write the service
+  ansible.builtin.template:
+    src: adguardhome.service.j2
+    dest: /etc/systemd/system/adguardhome.service
+    mode: "0644"
+  register: adguard_unit
+  notify: Restart AdGuard Home
+
+# AdGuard's install script set up AdGuardHome.service, running as root from
+# /opt/AdGuardHome. It gets stopped and disabled, and its directory stays as
+# the way back: systemctl disable --now adguardhome; systemctl enable --now
+# AdGuardHome.
+- name: Look for the service from AdGuard's install script
+  ansible.builtin.stat:
+    path: /etc/systemd/system/AdGuardHome.service
+  register: adguard_scripted
+
+- name: Stop the AdGuard Home from AdGuard's install script
+  ansible.builtin.systemd_service:
+    name: AdGuardHome
+    state: stopped
+    enabled: false
+  when: adguard_scripted.stat.exists
+
+- name: Start AdGuard Home, now and at every boot
+  ansible.builtin.systemd_service:
+    name: adguardhome
+    state: started
+    enabled: true
+    daemon_reload: true
+  # A dry run before the first real one has no service to look at yet.
+  when: not (ansible_check_mode and adguard_unit is changed)
+
+- name: Restart AdGuard Home if anything changed
+  ansible.builtin.meta: flush_handlers
+
+# A plain DNS query from this machine, standard library only: an A query for
+# adguard_server_name, which needs an answer with at least one record.
+- name: AdGuard Home answers DNS
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - |
+        import socket, struct, sys
+        server, name = sys.argv[1], sys.argv[2]
+        query = struct.pack(">HHHHHH", 0x4147, 0x0100, 1, 0, 0, 0)
+        query += b"".join(bytes([len(p)]) + p.encode() for p in name.split(".")) + b"\0"
+        query += struct.pack(">HH", 1, 1)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(3)
+            s.sendto(query, (server, 53))
+            reply = s.recv(4096)
+        rcode, answers = reply[3] & 0x0F, struct.unpack(">H", reply[6:8])[0]
+        print("rcode", rcode, "answers", answers)
+        sys.exit(0 if rcode == 0 and answers > 0 else 1)
+      - "{{ ansible_host }}"
+      - "{{ adguard_server_name }}"
+  delegate_to: localhost
+  become: false
+  register: adguard_dns_check
+  until: adguard_dns_check.rc == 0
+  retries: 10
+  delay: 3
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Check the web UI's certificate
+  ansible.builtin.include_tasks:
+    file: "{{ playbook_dir }}/tasks/tls-check.yml"
+    apply:
+      become: false
+  vars:
+    cert_fqdn: "{{ adguard_server_name }}"
+    check_port: 443
+  when: not ansible_check_mode

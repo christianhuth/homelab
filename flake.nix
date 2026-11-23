@@ -25,6 +25,7 @@
             # The collections come from ansible/requirements.yml instead.
             (python3.withPackages (ps: [
               ps.ansible-core
+              ps.bcrypt # AdGuard Home's password hash
               ps.cryptography # community.crypto: keys, CSRs, Let's Encrypt
               ps.librouteros # community.routeros' modules for the RouterOS API
               ps.paramiko # SSH to the MikroTiks (network_cli, file upload)

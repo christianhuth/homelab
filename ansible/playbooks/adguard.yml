@@ -1,0 +1,13 @@
+# AdGuard Home on PiG, the DNS server for the whole home: roles/adguard.
+# Settings in inventory/host_vars/pig.yml. Only AdGuard Home itself, not the
+# OS below it (TODO.md).
+#
+# While AdGuard Home restarts, the home has no DNS for a few seconds.
+#
+# Dry run: --check
+- name: AdGuard Home
+  hosts: adguard
+  gather_facts: false
+  become: true
+  roles:
+    - adguard

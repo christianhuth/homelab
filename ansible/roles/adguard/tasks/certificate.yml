@@ -1,0 +1,64 @@
+# Let's Encrypt for the web UI and DNS over HTTPS, ordered here through the
+# DNS-01 challenge like the NAS's (playbooks/tasks/acme-*.yml) and copied to
+# the Pi. AdGuard Home has no ACME client of its own, so renewing means
+# running the playbook again within 30 days of expiry.
+- name: Check the certificate AdGuard Home serves today
+  ansible.builtin.include_tasks:
+    file: "{{ playbook_dir }}/tasks/acme-check.yml"
+    apply:
+      become: false # runs on this machine
+  vars:
+    cert_fqdn: "{{ adguard_server_name }}"
+    cert_names: "{{ adguard_cert_names }}"
+    check_host: "{{ ansible_host }}"
+    check_port: 443
+
+- name: Get a new certificate
+  # A dry run orders nothing, so there would be nothing to copy.
+  when: cert_needed and not ansible_check_mode
+  block:
+    - name: Create a temporary directory on this machine
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .adguard-cert
+      delegate_to: localhost
+      become: false
+      register: adguard_acme_tmp
+
+    - name: Get the certificate from Let's Encrypt
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/tasks/acme-certificate.yml"
+        apply:
+          become: false
+      vars:
+        cert_fqdn: "{{ adguard_server_name }}"
+        cert_names: "{{ adguard_cert_names }}"
+        acme_dir: "{{ adguard_acme_tmp.path }}"
+
+    - name: Copy the private key
+      ansible.builtin.copy:
+        src: "{{ adguard_acme_tmp.path }}/key.pem"
+        dest: "{{ adguard_dir }}/tls/key.pem"
+        owner: "{{ adguard_user }}"
+        group: "{{ adguard_user }}"
+        mode: "0600"
+      notify: Restart AdGuard Home
+
+    - name: Copy the certificate with its chain
+      ansible.builtin.copy:
+        content: |
+          {{ lookup('ansible.builtin.file', adguard_acme_tmp.path ~ '/cert.pem') }}
+          {{ lookup('ansible.builtin.file', adguard_acme_tmp.path ~ '/chain.pem') }}
+        dest: "{{ adguard_dir }}/tls/fullchain.pem"
+        owner: "{{ adguard_user }}"
+        group: "{{ adguard_user }}"
+        mode: "0644"
+      notify: Restart AdGuard Home
+  always:
+    - name: Remove the temporary directory
+      ansible.builtin.file:
+        path: "{{ adguard_acme_tmp.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      when: adguard_acme_tmp.path is defined

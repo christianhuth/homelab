@@ -1,0 +1,6 @@
+# Where and as whom AdGuard Home runs. Not root: a system user of its own,
+# which systemd gives just the right to bind ports below 1024 (53, 80, 443).
+adguard_dir: /opt/adguardhome
+adguard_user: adguardhome
+# The release to download: AdGuardHome_linux_<arch>.tar.gz
+adguard_arch: arm64

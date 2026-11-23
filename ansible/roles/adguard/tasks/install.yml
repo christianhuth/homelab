@@ -1,0 +1,56 @@
+# The binary, from AdGuard's release on GitHub, checked against adguard_sha256.
+# Only when the installed one isn't adguard_version yet.
+- name: Read the installed version
+  ansible.builtin.command:
+    argv: ["{{ adguard_dir }}/AdGuardHome", --version]
+  register: adguard_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install AdGuard Home {{ adguard_version }}
+  when: adguard_installed.stdout | default('') is not search('version v' ~ adguard_version ~ '$')
+  vars:
+    archive: /tmp/AdGuardHome-{{ adguard_version }}_linux_{{ adguard_arch }}.tar.gz
+    unpacked: /tmp/AdGuardHome-{{ adguard_version }}
+  block:
+    - name: Download the release
+      ansible.builtin.get_url:
+        url: https://github.com/AdguardTeam/AdGuardHome/releases/download/v{{ adguard_version }}/AdGuardHome_linux_{{ adguard_arch }}.tar.gz
+        dest: "{{ archive }}"
+        checksum: sha256:{{ adguard_sha256 }}
+        mode: "0644"
+
+    - name: Create a directory to unpack it in
+      ansible.builtin.file:
+        path: "{{ unpacked }}"
+        state: directory
+        mode: "0700"
+
+    # The archive holds a directory AdGuardHome/ with the binary in it.
+    - name: Unpack it
+      ansible.builtin.unarchive:
+        src: "{{ archive }}"
+        dest: "{{ unpacked }}"
+        remote_src: true
+      # nothing was downloaded on a dry run
+      when: not ansible_check_mode
+
+    - name: Put the binary in place
+      ansible.builtin.copy:
+        src: "{{ unpacked }}/AdGuardHome/AdGuardHome"
+        dest: "{{ adguard_dir }}/AdGuardHome"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+      when: not ansible_check_mode
+      notify: Restart AdGuard Home
+
+    - name: Remove the download
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ archive }}"
+        - "{{ unpacked }}"

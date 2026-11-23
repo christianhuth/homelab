@@ -49,16 +49,40 @@ outside the cluster).
 
 ## AdGuard Home on PiG
 
-Set up by hand for now, in its web UI (`http://192.168.0.53`). Moving it to
-Ansible is in [../../TODO.md](../../TODO.md), together with a certificate:
-`adguard.lab.christianhuth.dev` points to PiG as well, but like every name
-under `.dev` it only opens in a browser once AdGuard Home serves a valid
-certificate. Settings the lab depends on:
+Installed and configured by Ansible: `ansible-playbook
+ansible/playbooks/adguard.yml` (role `adguard`, settings in
+[ansible/inventory/host_vars/pig.yml](../../ansible/inventory/host_vars/pig.yml)).
+Only AdGuard Home itself; the OS below it is still set up by hand (see
+[../../TODO.md](../../TODO.md)).
 
-- **Upstream mode: "Load-balancing" or "Parallel requests", not "Fastest IP
-  address"** (*Settings → DNS settings → Upstream DNS servers*). With
-  "Fastest IP address", AdGuard Home tests every address in an answer and
-  passes on only the quickest one. A name with several A records, such as
+- **Web UI: `https://adguard.lab.christianhuth.dev`**, with a Let's Encrypt
+  certificate for PiG's names; plain HTTP redirects there. The same name
+  serves DNS over HTTPS (`/dns-query`); DNS over TLS and QUIC are off.
+  Login: `adguard_admin_user` with `adguard_admin_password` (secrets).
+- **Changes in the web UI get overwritten** on the next run. Settings belong
+  in `host_vars/pig.yml`; whatever isn't there is AdGuard's default.
+- **Updates:** a new `adguard_version` and `adguard_sha256` (from the
+  release's `checksums.txt`), then the playbook. AdGuard's own updater is off.
+  Since v1.0 minor releases may break things too, so read the release notes
+  first. AdGuard rewrites its configuration in its own order on every start,
+  and the template follows that order. If a new version writes it
+  differently, every run sees a change and restarts AdGuard: take the new
+  order from the file AdGuard wrote.
+- **Certificate:** AdGuard Home has no ACME client of its own. The playbook
+  orders a new one within 30 days of expiry, so run it in time (TODO.md).
+- **Runs as** the system user `adguardhome` from `/opt/adguardhome`
+  (service `adguardhome`), not as root.
+- **Way back** to the installation from before Ansible (`/opt/AdGuardHome`,
+  service `AdGuardHome`, still on the Pi):
+  `sudo systemctl disable --now adguardhome && sudo systemctl enable --now AdGuardHome`.
+
+Settings the lab depends on:
+
+- **Upstream mode: `load_balance` or `parallel`, not `fastest_addr`**
+  (`adguard_upstream_mode`; in the web UI "Load-balancing", "Parallel
+  requests", "Fastest IP address"). With `fastest_addr`, AdGuard Home tests
+  every address in an answer and passes on only the quickest one. A name
+  with several A records, such as
   `pve.lab.christianhuth.dev` (one per Proxmox node), then resolves to a
   single node, and clients can't fall back to another one when it is down.
   It hits every such name, `cloudflare.com` included.
