@@ -1,9 +1,13 @@
 # A records at Cloudflare for every device in the inventory that has an
-# address: <name>.lab.christianhuth.dev -> ansible_host. Devices with
-# dns_wildcard: true also get *.<name>.lab.christianhuth.dev, for the services
-# they run (e.g. the NAS). A records under lab that no longer belong to a
-# device get removed. The rest of the zone, and any
-# TXT record (such as Let's Encrypt's challenges), stays untouched.
+# address: each of its dns_names (see group_vars/all/vars.yml) under
+# lab.christianhuth.dev -> ansible_host. That covers the inventory name, a
+# wildcard for devices whose services live below their name (the NAS), and the
+# aliases a platform adds (e.g. pve-01 and pve for Proxmox). A name several
+# devices share gets one record per device.
+#
+# A records under lab that match no device's name and address get removed.
+# The rest of the zone, and any TXT record (such as Let's Encrypt's
+# challenges), stays untouched.
 #
 # See what would change first:  ansible-playbook ansible/playbooks/dns.yml --check
 - name: DNS records at Cloudflare
@@ -11,46 +15,25 @@
   gather_facts: false
   vars:
     cloudflare_api: https://api.cloudflare.com/client/v4
-    # Devices that get a record: everything in the inventory with an address.
-    lab_hosts: >-
-      {{ groups['all'] | map('extract', hostvars)
-         | selectattr('ansible_host', 'defined')
-         | map(attribute='inventory_hostname') | list }}
-    # Devices that also get a wildcard record.
-    wildcard_hosts: >-
-      {{ groups['all'] | map('extract', hostvars)
-         | selectattr('ansible_host', 'defined')
-         | selectattr('dns_wildcard', 'defined') | selectattr('dns_wildcard')
-         | map(attribute='inventory_hostname') | list }}
-    lab_names: >-
-      {{ (lab_hosts | map('regex_replace', '$', '.' ~ lab_domain) | list)
-         + (wildcard_hosts | map('regex_replace', '^', '*.') | map('regex_replace', '$', '.' ~ lab_domain) | list) }}
+    # Every record the lab should have, as [name, address] pairs.
+    dns_hosts: "{{ groups['all'] | map('extract', hostvars) | selectattr('ansible_host', 'defined') | list }}"
+    dns_pairs: "{{ dns_hosts | subelements('dns_names') }}"
+    dns_records: >-
+      {{ dns_pairs | map('last') | map('regex_replace', '$', '.' ~ lab_domain)
+         | zip(dns_pairs | map('first') | map(attribute='ansible_host')) | list }}
+    dns_record_keys: "{{ dns_records | map('join', ' ') | list }}"
   tasks:
-    - name: Create or update the records
+    - name: Create the records that are missing
       community.general.cloudflare_dns:
         api_token: "{{ cloudflare_api_token }}"
         zone: "{{ dns_zone }}"
-        record: "{{ item }}.{{ lab_domain }}"
+        record: "{{ item.0 }}"
         type: A
-        value: "{{ hostvars[item].ansible_host }}"
+        value: "{{ item.1 }}"
         proxied: false # the proxy doesn't work with private IPs
-        solo: true # no other A record for this name
-      loop: "{{ lab_hosts }}"
+      loop: "{{ dns_records }}"
       loop_control:
-        label: "{{ item }}.{{ lab_domain }} -> {{ hostvars[item].ansible_host }}"
-
-    - name: Create or update the wildcard records
-      community.general.cloudflare_dns:
-        api_token: "{{ cloudflare_api_token }}"
-        zone: "{{ dns_zone }}"
-        record: "*.{{ item }}.{{ lab_domain }}"
-        type: A
-        value: "{{ hostvars[item].ansible_host }}"
-        proxied: false
-        solo: true
-      loop: "{{ wildcard_hosts }}"
-      loop_control:
-        label: "*.{{ item }}.{{ lab_domain }} -> {{ hostvars[item].ansible_host }}"
+        label: "{{ item.0 }} -> {{ item.1 }}"
 
     # The API calls carry the token in a header; no_log keeps it out of the
     # output even with -v. They only read, so they also run with --check.
@@ -65,21 +48,26 @@
 
     - name: List the A records in the zone
       ansible.builtin.uri:
-        url: "{{ cloudflare_api }}/zones/{{ zone.json.result[0].id }}/dns_records?type=A&per_page=100"
+        url: "{{ cloudflare_api }}/zones/{{ zone.json.result[0].id }}/dns_records?type=A&per_page=500"
         headers:
           Authorization: "Bearer {{ cloudflare_api_token }}"
       register: a_records
       check_mode: false
       no_log: true
 
-    - name: Remove A records under lab that belong to no device
+    # Also catches an old address after a device moved: the new record was
+    # created above, the old one goes here.
+    - name: Remove A records under lab that match no device
       community.general.cloudflare_dns:
         api_token: "{{ cloudflare_api_token }}"
         zone: "{{ dns_zone }}"
-        record: "{{ item }}"
+        record: "{{ item.name }}"
         type: A
+        value: "{{ item.content }}"
         state: absent
       loop: >-
-        {{ a_records.json.result | map(attribute='name')
-           | select('search', ('.' ~ lab_domain) | regex_escape ~ '$')
-           | reject('in', lab_names) | list }}
+        {{ a_records.json.result
+           | selectattr('name', 'search', ('.' ~ lab_domain) | regex_escape ~ '$') | list }}
+      loop_control:
+        label: "{{ item.name }} -> {{ item.content }}"
+      when: (item.name ~ ' ' ~ item.content) not in dns_record_keys

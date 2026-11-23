@@ -13,3 +13,13 @@ acme_directory: >-
      else 'https://acme-v02.api.letsencrypt.org/directory' }}
 # A certificate is renewed when it expires within this many days.
 acme_renew_days: 30
+
+# A device's DNS names (playbooks/dns.yml), each under lab_domain: its
+# inventory name, *.<name> for a device whose services live below its name
+# (dns_wildcard), and the dns_aliases its current platform adds. Several
+# devices may share an alias; each gets an A record for it.
+dns_names: >-
+  {{ [inventory_hostname]
+     + (['*.' ~ inventory_hostname] if dns_wildcard | default(false) | bool else [])
+     + dns_aliases | default([]) }}
+
