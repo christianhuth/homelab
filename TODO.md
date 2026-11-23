@@ -1,5 +1,23 @@
 # To do
 
+- [ ] **AdGuard Home on PiG as code, next.** It is set up by hand in its web
+      UI (see [network/dns](network/dns/README.md#adguard-home-on-pig)), so a
+      new SD card means clicking it together again. It also has updates
+      waiting: don't install them by hand, take them as the occasion to build
+      it from scratch with Ansible: the installation, its configuration
+      (`AdGuardHome.yaml`: upstreams and their mode, filter lists, clients) and
+      the admin login in SOPS. To decide first: how it runs (AdGuard's binary
+      as a systemd service, or a container), and whether the second resolver
+      from [network/dns](network/dns/README.md#open) comes along.
+
+      With it, a Let's Encrypt certificate for `adguard.lab.christianhuth.dev`
+      (the DNS record exists; until then the browser blocks the name, `.dev`
+      is HSTS-preloaded). AdGuard Home has no ACME client, so Ansible orders
+      it (`playbooks/tasks/acme-*.yml`) and hands it over, through AdGuard's
+      API (`/control/tls/configure`) or as files named in `AdGuardHome.yaml`,
+      and renews it by running again, like the NAS. With HTTPS on, AdGuard
+      also answers DNS over HTTPS and TLS under that name.
+
 - [ ] **Plex under its new name.** The NAS has its Let's Encrypt certificate,
       and `https://plex.nas.lab.christianhuth.dev` works. Plex only hands that
       address to its apps once it is set in Plex itself: *Settings → Network →
