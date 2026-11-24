@@ -1,0 +1,175 @@
+# Ceph on the nodes (platforms/proxmox/README.md): every node runs a monitor,
+# a manager and one OSD on its 2 TB disk; one pool for VM disks keeps 3 copies.
+# One tag per step, so they can run one after the other:
+#   ceph-install, ceph-init, ceph-mon, ceph-osd, ceph-pool
+# Everything that changes Ceph goes through Proxmox's API (pvesh), as the web
+# UI does; task.yml waits for the background tasks that starts.
+
+- name: Install Ceph
+  tags: ceph-install
+  block:
+    - name: Read whether Ceph is installed
+      ansible.builtin.command:
+        argv: [dpkg-query, --show, "--showformat=${db:Status-Status}", ceph-mon]
+      register: ceph_installed
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # The repository is set up already (repositories.yml), hence "manual":
+    # otherwise pveceph writes ceph.sources itself, and the next run back.
+    # pveceph is made for the web UI's terminal: its apt-get runs without
+    # --yes and asks "Do you want to continue? [Y/n]", answered here.
+    - name: Install Ceph {{ proxmox_ceph_release }}
+      ansible.builtin.command:
+        argv: [pveceph, install, --version, "{{ proxmox_ceph_release }}", --repository, manual]
+        stdin: "y"
+      when: ceph_installed.stdout != 'installed'
+      changed_when: true
+
+# /etc/pve/ceph.conf, shared by the cluster: the first node writes it.
+- name: Set up Ceph's configuration
+  tags: ceph-init
+  block:
+    - name: Look for Ceph's configuration
+      ansible.builtin.stat:
+        path: /etc/pve/ceph.conf
+      register: ceph_conf
+
+    # Public and cluster network both on nic1 (no --cluster-network: the same).
+    - name: Write Ceph's configuration
+      ansible.builtin.command:
+        argv: [pvesh, create, "/nodes/{{ inventory_hostname }}/ceph/init", --network, "{{ proxmox_ceph_network }}"]
+      when: not ceph_conf.stat.exists
+      register: ceph_init
+      changed_when: true
+
+    - name: Wait for it
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ ceph_init.stdout }}"
+      when: ceph_init.stdout | default('') is search('UPID:')
+
+- name: Ceph monitor and manager
+  tags: ceph-mon
+  block:
+    - name: Look for the node's monitor
+      ansible.builtin.stat:
+        path: /var/lib/ceph/mon/ceph-{{ inventory_hostname }}
+      register: ceph_mon_dir
+
+    - name: Start creating the monitor
+      ansible.builtin.command:
+        argv: [pvesh, create, "/nodes/{{ inventory_hostname }}/ceph/mon/{{ inventory_hostname }}"]
+      when: not ceph_mon_dir.stat.exists
+      register: ceph_mon
+      changed_when: true
+
+    - name: Wait for the monitor
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ ceph_mon.stdout }}"
+      when: ceph_mon.stdout | default('') is search('UPID:')
+
+    # The next monitor only comes once this one is in.
+    - name: Wait until the monitor is in the quorum
+      ansible.builtin.command:
+        argv: [ceph, quorum_status, --format, json]
+      register: ceph_quorum
+      until: ceph_quorum.rc == 0 and inventory_hostname in (ceph_quorum.stdout | from_json).quorum_names
+      retries: 30
+      delay: 2
+      changed_when: false
+      check_mode: false # only reads
+
+    # The first monitor brings a manager along; the others get one here.
+    - name: Look for the node's manager
+      ansible.builtin.stat:
+        path: /var/lib/ceph/mgr/ceph-{{ inventory_hostname }}
+      register: ceph_mgr_dir
+
+    - name: Start creating the manager
+      ansible.builtin.command:
+        argv: [pvesh, create, "/nodes/{{ inventory_hostname }}/ceph/mgr/{{ inventory_hostname }}"]
+      when: not ceph_mgr_dir.stat.exists
+      register: ceph_mgr
+      changed_when: true
+
+    - name: Wait for the manager
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ ceph_mgr.stdout }}"
+      when: ceph_mgr.stdout | default('') is search('UPID:')
+
+# The kernel numbers the NVMe disks in whatever order they come up, so the
+# disk is found by its model (proxmox_ceph_disk_model), never by its name.
+- name: Ceph OSD
+  tags: ceph-osd
+  vars:
+    ceph_disks: "{{ node_disks.stdout | from_json | selectattr('model', 'search', proxmox_ceph_disk_model) | list }}"
+  block:
+    - name: Read the node's disks
+      ansible.builtin.command:
+        argv: [pvesh, get, "/nodes/{{ inventory_hostname }}/disks/list", --output-format, json]
+      register: node_disks
+      changed_when: false
+      check_mode: false
+
+    - name: Exactly one disk matches the model
+      ansible.builtin.assert:
+        that: ceph_disks | length == 1
+        fail_msg: "{{ ceph_disks | length }} disks match {{ proxmox_ceph_disk_model }}"
+        quiet: true
+
+    # osdid -1: no OSD on the disk yet. The OSD wipes what is on the disk.
+    - name: Start creating the OSD
+      ansible.builtin.command:
+        argv: [pvesh, create, "/nodes/{{ inventory_hostname }}/ceph/osd", --dev, "{{ (ceph_disks | first).devpath }}"]
+      when: (ceph_disks | first).osdid | int < 0
+      register: ceph_osd
+      changed_when: true
+
+    - name: Wait for the OSD
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ ceph_osd.stdout }}"
+      when: ceph_osd.stdout | default('') is search('UPID:')
+
+# Once, from the last node, so all OSDs are there when it comes. Also a
+# storage of the same name in Proxmox, for VM disks.
+- name: Ceph pool for VM disks
+  tags: ceph-pool
+  when: inventory_hostname == ansible_play_hosts_all | last
+  block:
+    - name: Read the pools
+      ansible.builtin.command:
+        argv: [pvesh, get, "/nodes/{{ inventory_hostname }}/ceph/pool", --output-format, json]
+      register: ceph_pools
+      changed_when: false
+      check_mode: false
+
+    - name: Start creating the pool
+      ansible.builtin.command:
+        argv:
+          - pvesh
+          - create
+          - /nodes/{{ inventory_hostname }}/ceph/pool
+          - --name
+          - "{{ proxmox_ceph_pool }}"
+          - --size
+          - "3"
+          - --min_size
+          - "2"
+          - --pg_autoscale_mode
+          - "on"
+          - --add_storages
+          - "1"
+      when: proxmox_ceph_pool not in (ceph_pools.stdout | from_json | map(attribute='pool_name'))
+      register: ceph_pool
+      changed_when: true
+
+    - name: Wait for the pool
+      ansible.builtin.include_tasks: task.yml
+      vars:
+        pve_task_output: "{{ ceph_pool.stdout }}"
+      when: ceph_pool.stdout | default('') is search('UPID:')

@@ -135,7 +135,18 @@ with the homelab key. After a reinstall, remove the node's old host key first
   on the nodes in plain text (`/etc/pve/priv/acme/plugins.cfg`) for that.
   Test with the staging CA first: `--tags acme -e acme_staging=true`.
 
-Ceph follows.
+- **Ceph:** one step per tag, in this order: `ceph-install` (Tentacle from
+  the no-subscription repository), `ceph-init` (`/etc/pve/ceph.conf`, public
+  and cluster network 192.168.61.0/24), `ceph-mon` (a monitor and a manager
+  on every node), `ceph-osd` (one OSD per node on the disk whose model
+  matches `proxmox_ceph_disk_model`, the 2 TB Kioxia; the kernel's NVMe
+  numbering differs from node to node and boot to boot, so never by name),
+  `ceph-pool` (`ceph-vms`, 3 copies, at least 2 for writes, PGs autoscaled,
+  also a Proxmox storage for VM disks). Creating an OSD wipes the disk.
+
+  ```bash
+  ansible-playbook ansible/playbooks/proxmox.yml --tags ceph-install   # and so on
+  ```
 
 ## Before installing (BIOS, on every node)
 

@@ -59,3 +59,9 @@ proxmox_cluster_founder: "{{ groups['proxmox'] | first }}"
 proxmox_acme_account: "{{ 'letsencrypt-staging' if acme_staging | bool else 'letsencrypt' }}"
 proxmox_acme_contact: "{{ proxmox_mailto }}"
 proxmox_acme_plugin: cloudflare
+# Ceph (tag ceph): public and cluster network on nic1 (VLAN 61), one OSD per
+# node on the disk whose model matches (the 2 TB Kioxia), and one pool, also a
+# Proxmox storage of that name, for VM disks.
+proxmox_ceph_network: 192.168.61.0/24
+proxmox_ceph_disk_model: KIOXIA
+proxmox_ceph_pool: ceph-vms

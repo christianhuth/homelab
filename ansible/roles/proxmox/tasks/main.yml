@@ -24,3 +24,7 @@
 - name: Let's Encrypt certificates
   ansible.builtin.import_tasks: acme.yml
   tags: acme
+
+- name: Ceph
+  ansible.builtin.import_tasks: ceph.yml
+  tags: ceph
