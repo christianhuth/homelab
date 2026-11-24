@@ -1,0 +1,86 @@
+# Let's Encrypt certificates for the JetKVMs' web UI,
+# jk-0N.lab.christianhuth.dev. Ordered like every device's (tasks/acme-*.yml),
+# then handed to the JetKVM through its JSON-RPC API (setTLSState, mode
+# "custom") with jetkvm-cli (`jetkvm`, from the dev shell). The JetKVM then
+# serves HTTPS on 443 with it; plain HTTP on 80 stays.
+#
+# A JetKVM only gets a new certificate when it needs one (tasks/acme-check.yml),
+# so renewing means running this again within 30 days of expiry.
+#
+# - jetkvm-cli logs in with the JetKVM's local password (jetkvm_passwords in
+#   the secrets), handed over in its environment, not on the command line.
+#   Over HTTPS once the JetKVM's certificate validates, before that over plain
+#   HTTP by address.
+# - It takes RPC arguments on its command line only, so the private key shows
+#   in this machine's process list for the few seconds of the call.
+# - Each call takes over the JetKVM's session: an open browser tab on it gets
+#   disconnected.
+#
+# Try it against Let's Encrypt's staging CA first:
+#   ansible-playbook ansible/playbooks/jetkvm-certs.yml -e acme_staging=true
+- name: Let's Encrypt certificates for the JetKVMs
+  hosts: kvms
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    cert_fqdn: "{{ inventory_hostname }}.{{ lab_domain }}"
+  tasks:
+    - name: Check the certificate the JetKVM serves today
+      ansible.builtin.include_tasks: tasks/acme-check.yml
+      vars:
+        check_host: "{{ ansible_host }}"
+        check_port: 443
+
+    - name: Get and set a new certificate
+      # A dry run orders nothing, so there would be nothing to hand over.
+      when: cert_needed | bool and not ansible_check_mode
+      block:
+        - name: Create a temporary directory
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: .jetkvm-cert
+          register: tmp
+
+        - name: Get the certificate from Let's Encrypt
+          ansible.builtin.include_tasks: tasks/acme-certificate.yml
+          vars:
+            acme_dir: "{{ tmp.path }}"
+
+        # The certificate field takes the whole chain. no_log keeps the key
+        # and the password out of the output; the next task shows an error.
+        - name: Hand the certificate to the JetKVM
+          ansible.builtin.command:
+            argv:
+              - jetkvm
+              - -H
+              - "{{ ('https://' ~ cert_fqdn) if current_cert_trusted | bool else ('http://' ~ ansible_host) }}"
+              - rpc
+              - setTLSState
+              - "state={{ {'mode': 'custom', 'certificate': fullchain, 'privateKey': key} | to_json }}"
+          environment:
+            JETKVM_PASSWORD: "{{ jetkvm_passwords[inventory_hostname] }}"
+          vars:
+            fullchain: "{{ lookup('ansible.builtin.file', tmp.path ~ '/cert.pem', rstrip=false) ~ lookup('ansible.builtin.file', tmp.path ~ '/chain.pem', rstrip=false) }}"
+            key: "{{ lookup('ansible.builtin.file', tmp.path ~ '/key.pem', rstrip=false) }}"
+          register: set_tls
+          changed_when: true
+          failed_when: false
+          no_log: true
+
+        - name: The JetKVM took the certificate
+          ansible.builtin.assert:
+            that: set_tls.rc == 0
+            fail_msg: "{{ set_tls.stderr | default('') }}"
+            quiet: true
+      always:
+        - name: Remove the temporary directory
+          ansible.builtin.file:
+            path: "{{ tmp.path }}"
+            state: absent
+          when: tmp.path is defined
+
+    - name: Check the JetKVM's certificate
+      ansible.builtin.include_tasks: tasks/tls-check.yml
+      vars:
+        check_port: 443

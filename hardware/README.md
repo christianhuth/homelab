@@ -64,6 +64,10 @@ leaves the rack.
   5 A), so the JetKVM can switch the mini PC's power and power-cycle it.
 - The extension takes 5 V on its own USB-C port and powers the JetKVM through
   the extension cable. That keeps the JetKVM up while the mini PC is off.
+- Web UI at `https://jk-0N.lab.christianhuth.dev` with a Let's Encrypt
+  certificate (`ansible/playbooks/jetkvm-certs.yml`, through the JetKVM's
+  API); plain HTTP by address keeps working. Every JetKVM has a local
+  password (`jetkvm_passwords` in the secrets).
 - **USB Audio stays off** (*Settings → Hardware*). With it on, firmware 0.5.10
   drops a mounted virtual medium as soon as the booted kernel takes over USB,
   so an installer started from a mounted ISO stops with "no device with valid

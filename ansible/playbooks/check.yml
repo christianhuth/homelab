@@ -32,6 +32,14 @@
       when: value in ['', 'CHANGE_ME'] or value is match('ENC\\[')
       loop: "{{ groups['mikrotik'] }}"
 
+    - name: Collect the JetKVMs without a password
+      ansible.builtin.set_fact:
+        unset_secrets: "{{ unset_secrets | default([]) + ['jetkvm_passwords.' ~ item] }}"
+      vars:
+        value: "{{ (jetkvm_passwords | default({}))[item] | default('') }}"
+      when: value in ['', 'CHANGE_ME'] or value is match('ENC\\[')
+      loop: "{{ groups['kvms'] }}"
+
     - name: All secrets are set
       ansible.builtin.assert:
         that: unset_secrets | default([]) | length == 0

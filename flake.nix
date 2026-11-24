@@ -16,44 +16,65 @@
     in
     {
       # Loaded by direnv (.envrc) when entering the repo, or by `nix develop`.
-      devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
-          packages = with pkgs; [
-            age # key pairs for SOPS
-            age-plugin-yubikey # the age key lives on the YubiKey (PIV), not on disk
-            # Ansible plus the Python libraries its modules need on this machine.
-            # The collections come from ansible/requirements.yml instead.
-            (python3.withPackages (ps: [
-              ps.ansible-core
-              ps.bcrypt # AdGuard Home's password hash
-              ps.cryptography # community.crypto: keys, CSRs, Let's Encrypt
-              ps.librouteros # community.routeros' modules for the RouterOS API
-              ps.paramiko # SSH to the MikroTiks (network_cli, file upload)
-            ]))
-            sops # secrets in the repo, encrypted for the age keys in .sops.yaml
-          ];
+      devShells = forAllSystems (
+        pkgs:
+        let
+          # Sets the JetKVMs' certificates (playbooks/jetkvm-certs.yml) through
+          # their JSON-RPC API. A small project without releases and not in
+          # nixpkgs, so built from a fixed commit.
+          jetkvm-cli = pkgs.buildGoModule {
+            pname = "jetkvm-cli";
+            version = "0-unstable-2026-08-08";
+            src = pkgs.fetchFromGitHub {
+              owner = "ehrlich-b";
+              repo = "jetkvm-cli";
+              rev = "d7278d0750aed468484290b35f4fcb6a91271f3f";
+              hash = "sha256-bBA53CcHk+0P4jig0qP/PsVc1EporUMOuG8RlwsoWcE=";
+            };
+            vendorHash = "sha256-j16xDDfsJZ2awXB6Yr6Wpvx7A4feEJ6216TgzgKG5r0=";
+            subPackages = [ "cmd/jetkvm" ];
+          };
+        in
+        {
+          default = pkgs.mkShell {
+            packages = with pkgs; [
+              age # key pairs for SOPS
+              age-plugin-yubikey # the age key lives on the YubiKey (PIV), not on disk
+              # Ansible plus the Python libraries its modules need on this machine.
+              # The collections come from ansible/requirements.yml instead.
+              (python3.withPackages (ps: [
+                ps.ansible-core
+                ps.bcrypt # AdGuard Home's password hash
+                ps.cryptography # community.crypto: keys, CSRs, Let's Encrypt
+                ps.librouteros # community.routeros' modules for the RouterOS API
+                ps.paramiko # SSH to the MikroTiks (network_cli, file upload)
+              ]))
+              sops # secrets in the repo, encrypted for the age keys in .sops.yaml
+              jetkvm-cli # `jetkvm`, the JetKVMs' API
+            ];
 
-          shellHook = ''
-            repo="$(git rev-parse --show-toplevel)"
+            shellHook = ''
+              repo="$(git rev-parse --show-toplevel)"
 
-            # ansible.cfg lives in ansible/. This makes it apply from anywhere
-            # in the repo, not only when running Ansible from that directory.
-            export ANSIBLE_CONFIG="$repo/ansible/ansible.cfg"
+              # ansible.cfg lives in ansible/. This makes it apply from anywhere
+              # in the repo, not only when running Ansible from that directory.
+              export ANSIBLE_CONFIG="$repo/ansible/ansible.cfg"
 
-            # The collections come from ansible/requirements.yml. Reinstall them
-            # whenever that file differs from the last install, which the
-            # checksum next to them records. Otherwise nothing runs (and no
-            # network is needed). Starting from an empty directory keeps
-            # collections dropped from requirements.yml from lingering.
-            if ! (cd "$repo/ansible" && sha256sum --status -c collections/.requirements.sha256 2>/dev/null); then
-              echo "Installing the Ansible collections from ansible/requirements.yml" >&2
-              rm -rf "$repo/ansible/collections/ansible_collections"
-              if (cd "$repo/ansible" && ansible-galaxy collection install -r requirements.yml >&2); then
-                (cd "$repo/ansible" && sha256sum requirements.yml > collections/.requirements.sha256)
+              # The collections come from ansible/requirements.yml. Reinstall them
+              # whenever that file differs from the last install, which the
+              # checksum next to them records. Otherwise nothing runs (and no
+              # network is needed). Starting from an empty directory keeps
+              # collections dropped from requirements.yml from lingering.
+              if ! (cd "$repo/ansible" && sha256sum --status -c collections/.requirements.sha256 2>/dev/null); then
+                echo "Installing the Ansible collections from ansible/requirements.yml" >&2
+                rm -rf "$repo/ansible/collections/ansible_collections"
+                if (cd "$repo/ansible" && ansible-galaxy collection install -r requirements.yml >&2); then
+                  (cd "$repo/ansible" && sha256sum requirements.yml > collections/.requirements.sha256)
+                fi
               fi
-            fi
-          '';
-        };
-      });
+            '';
+          };
+        }
+      );
     };
 }

@@ -8,7 +8,8 @@ Proxmox). Everything above that layer is meant to run on Kubernetes.
 
 1. `direnv allow` in the repo. The dev shell (`../flake.nix`) brings
    ansible-core with the Python libraries the modules need (librouteros),
-   sops and age-plugin-yubikey. It also sets `ANSIBLE_CONFIG`, so
+   sops, age-plugin-yubikey and jetkvm-cli (`jetkvm`, built from a fixed
+   commit). It also sets `ANSIBLE_CONFIG`, so
    [ansible.cfg](ansible.cfg) applies from any directory.
 2. The collections from [requirements.yml](requirements.yml) install
    themselves: the dev shell reinstalls them into `collections/` (not in git)
@@ -82,6 +83,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `cloudflare_api_token`      | Cloudflare API token, template "Edit zone DNS", zone `christianhuth.dev` only |
 | `proxmox_root_password`     | root on the Proxmox nodes                                                     |
 | `routeros_ansible_passwords` | the `ansible` user on the MikroTiks, one password per device: `{busquets: ..., xavi: ..., kroos: ...}` |
+| `jetkvm_passwords` | the JetKVMs' local password, one per device: `{jk-01: ..., jk-02: ..., jk-03: ...}` |
 | `nas_ansible_password` | the DSM user `ansible` on the NAS |
 | `pig_sudo_password` | sudo on PiG for the user Ansible logs in as (for now `huthcn`) |
 | `adguard_admin_password` | AdGuard Home's web UI, user `adguard_admin_user` |
@@ -94,6 +96,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `playbooks/check.yml` | can Ansible decrypt the secrets, and are they all set? |
 | `playbooks/dns.yml`   | A records `<name>.lab.christianhuth.dev` at Cloudflare for every device with an address; removes stale ones under `lab` |
 | `playbooks/mikrotik-certs.yml` | Let's Encrypt certificates for the MikroTiks (DNS-01 at Cloudflare, upload over SSH), for WebFig and the API; renews 30 days before expiry |
+| `playbooks/jetkvm-certs.yml` | Let's Encrypt certificates for the JetKVMs' web UI (DNS-01 at Cloudflare, set through their API with jetkvm-cli); renews 30 days before expiry |
 | `playbooks/nas-certs.yml` | the NAS behind its names: Let's Encrypt certificate for `nas.lab.christianhuth.dev` and `*.nas.lab.christianhuth.dev` (DSM's default certificate), and one rule in DSM's reverse proxy per service in `nas_services` |
 | `playbooks/proxmox-isos.yml` | one installation ISO per Proxmox node (Proxmox VE + answer file), in `platforms/proxmox/isos/`; see [../platforms/proxmox](../platforms/proxmox/README.md) |
 | `playbooks/proxmox.yml` | Proxmox VE on the installed nodes (`roles/proxmox`): root's SSH keys, free package repositories, nic1's storage address, DNS server, the web UI on port 443, the cluster `lab`, Let's Encrypt certificates that Proxmox renews itself, Ceph (tags `ceph-install`, `ceph-init`, `ceph-mon`, `ceph-osd`, `ceph-pool`); one node at a time |
@@ -109,6 +112,7 @@ ansible-playbook ansible/playbooks/check.yml
 ansible-playbook ansible/playbooks/dns.yml --check   # dry run: what would change
 ansible-playbook ansible/playbooks/dns.yml
 ansible-playbook ansible/playbooks/mikrotik-certs.yml -e acme_staging=true   # test with the staging CA
+ansible-playbook ansible/playbooks/jetkvm-certs.yml
 ansible-playbook ansible/playbooks/mikrotik-certs.yml
 ansible-playbook ansible/playbooks/nas-certs.yml
 ansible-playbook ansible/playbooks/mikrotik-update.yml --check   # which device would go to which version
