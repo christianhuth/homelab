@@ -97,6 +97,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `playbooks/nas-certs.yml` | the NAS behind its names: Let's Encrypt certificate for `nas.lab.christianhuth.dev` and `*.nas.lab.christianhuth.dev` (DSM's default certificate), and one rule in DSM's reverse proxy per service in `nas_services` |
 | `playbooks/proxmox-isos.yml` | one installation ISO per Proxmox node (Proxmox VE + answer file), in `platforms/proxmox/isos/`; see [../platforms/proxmox](../platforms/proxmox/README.md) |
 | `playbooks/proxmox.yml` | Proxmox VE on the installed nodes (`roles/proxmox`): root's SSH keys, free package repositories, nic1's storage address, DNS server, the web UI on port 443, the cluster `lab`, Let's Encrypt certificates that Proxmox renews itself, Ceph (tags `ceph-install`, `ceph-init`, `ceph-mon`, `ceph-osd`, `ceph-pool`); one node at a time |
+| `playbooks/proxmox-update.yml` | every package on the Proxmox nodes to the newest version, one node at a time; reboots only for a new kernel, with Ceph on `noout`, and waits for quorum and `HEALTH_OK` |
 | `playbooks/adguard.yml` | AdGuard Home on PiG (`roles/adguard`): the version from `host_vars/pig.yml`, its configuration, a Let's Encrypt certificate for its web UI; see [../network/dns](../network/dns/README.md#adguard-home-on-pig) |
 | `playbooks/pig.yml` | PiG's OS, as far as it is in Ansible yet: automatic updates (`roles/unattended_upgrades`), installed at 03:30, a reboot at 04:00 only when an update needs one |
 | `playbooks/tasks/` | shared steps: `acme-check.yml` (does a device need a new certificate?), `acme-certificate.yml` (order one via DNS-01), `tls-check.yml` (does it validate?) |
@@ -112,6 +113,7 @@ ansible-playbook ansible/playbooks/mikrotik-certs.yml
 ansible-playbook ansible/playbooks/nas-certs.yml
 ansible-playbook ansible/playbooks/mikrotik-update.yml --check   # which device would go to which version
 ansible-playbook ansible/playbooks/proxmox.yml --check --diff   # what would change on the nodes
+ansible-playbook ansible/playbooks/proxmox-update.yml --check   # does a node have updates?
 ansible-playbook ansible/playbooks/adguard.yml --check   # what would change on PiG
 ansible-playbook ansible/playbooks/pig.yml --check --diff
 ```

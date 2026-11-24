@@ -148,6 +148,24 @@ with the homelab key. After a reinstall, remove the node's old host key first
   ansible-playbook ansible/playbooks/proxmox.yml --tags ceph-install   # and so on
   ```
 
+### Updating the nodes
+
+```bash
+ansible-playbook ansible/playbooks/proxmox-update.yml --check   # does a node have updates?
+ansible-playbook ansible/playbooks/proxmox-update.yml
+```
+
+Every package to the newest version from the repositories (`apt
+full-upgrade`), one node at a time. A node reboots only when it got a new
+kernel; meanwhile Ceph keeps its data where it is (`noout`), and the next node
+only starts once the cluster has quorum again and Ceph reports `HEALTH_OK`.
+No automatic updates on the nodes: reboots in the cluster should come one at a
+time, when someone is watching.
+
+Keep the nodes updated, especially after a new Ceph release: the ISO's
+Proxmox packages didn't accept the keys Ceph Tentacle creates (`aes256k`), so
+the `ceph-vms` storage stayed inactive until the update.
+
 ## Before installing (BIOS, on every node)
 
 - SVM (AMD-V) on, IOMMU on

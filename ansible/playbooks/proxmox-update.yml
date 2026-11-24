@@ -1,0 +1,76 @@
+# Updates the Proxmox nodes: every package to the newest version from the
+# repositories (roles/proxmox, repositories.yml), one node at a time, as
+# Proxmox recommends it (apt full-upgrade). Proxmox restarts its own services
+# along the way.
+#
+# A node only reboots when it got a new kernel. Ceph then keeps its data where
+# it is while the node is away (noout), and the next node only starts once the
+# rebooted one is back in the cluster and Ceph is healthy again. If a run stops
+# halfway, check `ceph osd dump | grep flags` and `ceph osd unset noout`.
+#
+# Dry run: --check (shows whether a node would get updates)
+- name: Update the Proxmox nodes
+  hosts: proxmox
+  serial: 1
+  gather_facts: false
+  tasks:
+    - name: Update the package lists and upgrade every package
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+
+    - name: Look for Ceph's configuration
+      ansible.builtin.stat:
+        path: /etc/pve/ceph.conf
+      register: ceph_conf
+
+    # The node boots the newest kernel it has; a newer one than the running
+    # one means a reboot.
+    - name: Read the running kernel and the newest installed one
+      ansible.builtin.shell:
+        cmd: uname -r; ls /boot/vmlinuz-* | sed 's|^/boot/vmlinuz-||' | sort -V | tail -n 1
+      register: kernels
+      changed_when: false
+      check_mode: false
+
+    - name: Reboot into the new kernel
+      when: kernels.stdout_lines | first != kernels.stdout_lines | last
+      block:
+        - name: Keep Ceph from moving data while the node is away
+          ansible.builtin.command:
+            argv: [ceph, osd, set, noout]
+          changed_when: true
+          when: ceph_conf.stat.exists
+
+        - name: Reboot the node
+          ansible.builtin.reboot:
+            reboot_timeout: 900
+
+        - name: Wait until the cluster has quorum again
+          ansible.builtin.command:
+            argv: [pvesh, get, /cluster/status, --output-format, json]
+          register: cluster_status
+          until: >-
+            cluster_status.rc == 0
+            and (cluster_status.stdout | from_json | selectattr('type', 'eq', 'cluster')
+                 | map(attribute='quorate') | first | default(0)) == 1
+          retries: 60
+          delay: 5
+          changed_when: false
+          check_mode: false # only reads
+
+        - name: Let Ceph move data again
+          ansible.builtin.command:
+            argv: [ceph, osd, unset, noout]
+          changed_when: true
+          when: ceph_conf.stat.exists
+
+    - name: Wait until Ceph is healthy
+      ansible.builtin.command:
+        argv: [ceph, health]
+      register: ceph_health
+      until: ceph_health.stdout is search('HEALTH_OK')
+      retries: 60
+      delay: 10
+      changed_when: false
+      when: ceph_conf.stat.exists and not ansible_check_mode
