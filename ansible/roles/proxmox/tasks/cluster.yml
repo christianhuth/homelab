@@ -82,3 +82,4 @@
   retries: 30
   delay: 2
   changed_when: false
+  check_mode: false # only reads
