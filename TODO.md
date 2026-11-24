@@ -59,23 +59,11 @@
       - Proxmox's ACME client, which so far does HTTP-01 and DNS-01 (acme.sh
         plugins) only.
 
-- [ ] **Certificates for the JetKVMs.** `jk-01..03.lab.christianhuth.dev`
-      resolve, but the browser blocks the names: `.dev` is HSTS-preloaded and
-      the JetKVMs have no valid certificate, so for now they are reached by IP
-      (`http://192.168.10.21` etc.). The firmware does take a certificate of
-      its own: *Settings → Access → HTTPS Mode: Custom*, certificate and key
-      pasted in. Through the API that is the RPC `setTLSState`, which runs
-      over a WebRTC data channel, not plain HTTP. To decide:
-      - by hand: a Let's Encrypt certificate from Ansible
-        (`playbooks/tasks/acme-*.yml`), pasted in every few months;
-      - automated: Ansible calls the RPC through
-        [jetkvm-cli](https://github.com/ehrlich-b/jetkvm-cli), a small Go
-        tool; that also needs a local password on every JetKVM.
-
 - [ ] **Renew the certificates by mid-January 2027.** The MikroTiks' expire on
-      2027-02-18, the NAS's and AdGuard Home's around the same time. Run
-      `ansible-playbook ansible/playbooks/mikrotik-certs.yml`,
-      `ansible-playbook ansible/playbooks/nas-certs.yml` and
-      `ansible-playbook ansible/playbooks/adguard.yml`; they only renew within
-      30 days of expiry, so running them more often does no harm. The Proxmox
-      nodes renew theirs themselves.
+      2027-02-18, the NAS's, AdGuard Home's and the JetKVMs' around the same
+      time. Run `ansible-playbook ansible/playbooks/mikrotik-certs.yml`,
+      `ansible-playbook ansible/playbooks/nas-certs.yml`,
+      `ansible-playbook ansible/playbooks/adguard.yml` and
+      `ansible-playbook ansible/playbooks/jetkvm-certs.yml`; they only renew
+      within 30 days of expiry, so running them more often does no harm. The
+      Proxmox nodes renew theirs themselves.
