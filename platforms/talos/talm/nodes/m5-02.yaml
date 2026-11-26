@@ -1,0 +1,45 @@
+# talm: nodes=["192.168.60.12"], endpoints=["192.168.60.12"], templates=["templates/controlplane.yaml"]
+# m5-02. Below the modeline: this node's own config, merged over the rendered
+# template on `talm apply` (see ../README.md).
+#
+# Install disk by model: talm's chart sets `disk` to the first disk it finds,
+# and in maintenance mode that is often the 2 TB Kioxia. A diskSelector
+# always takes priority over `disk`. The generic preset has no image value,
+# so the installer image (../schematic.yaml) goes here too.
+machine:
+  install:
+    image: factory.talos.dev/metal-installer/806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3:v1.14.7
+    diskSelector:
+      model: AirDisk*
+---
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: "off"
+hostname: m5-02
+---
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: nic0
+selector:
+  match: mac(link.permanent_addr) == "84:47:09:92:67:16"
+---
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: nic1
+selector:
+  match: mac(link.permanent_addr) == "84:47:09:92:67:14"
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: nic1
+up: true
+addresses:
+  - address: 192.168.61.12/24
+---
+# All three nodes are control planes and run workloads too: drop the
+# NoSchedule taint Talos puts on control planes.
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  node-role.kubernetes.io/control-plane:
+    $patch: delete

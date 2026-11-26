@@ -9,12 +9,19 @@ routeros_transition_addresses:
     interface: bridge
     comment: management gateway for the JetKVMs, until VLAN 10
 
-# busquets' DHCP server on the bridge. Besides its own pool it hands out the
-# fixed leases of the JetKVMs (group kvms) in 192.168.10.0/24, for which it
-# needs a network entry.
+# busquets' DHCP server on the bridge. Besides its own pool it hands out fixed
+# leases (mikrotik.yml), each in a network it needs an entry for: the JetKVMs
+# (group kvms) in 192.168.10.0/24, and the nodes' nic0 (group nodes) in
+# 192.168.60.0/24, the addresses they have anyway. A node asks for one only
+# while it boots from the network or an ISO (PXE, Talos' maintenance mode);
+# an installed system may keep its address set statically.
 routeros_dhcp_server: defconf
 routeros_dhcp_networks:
   - address: 192.168.10.0/24
     gateway: 192.168.10.1
     dns-server: "{{ dns_server }}"
     comment: management (JetKVMs), until VLAN 10
+  - address: 192.168.60.0/24
+    gateway: 192.168.60.1
+    dns-server: "{{ dns_server }}"
+    comment: lab-infra (nodes), until VLAN 60

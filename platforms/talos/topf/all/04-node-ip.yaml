@@ -1,0 +1,7 @@
+# Each node has two networks. Kubelet takes its node IP from nic0's (VLAN 60);
+# nic1's storage network stays Ceph's.
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+nodeIP:
+  validSubnets:
+    - 192.168.60.0/24

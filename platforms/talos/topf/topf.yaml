@@ -1,0 +1,28 @@
+# The Talos cluster "lab" with topf (https://github.com/postfinance/topf).
+# Patches: all/ for every node, control-plane/ for the control planes (all
+# three here), applied in file name order; *.yaml.tpl are Go templates that
+# see this file's data. See ../README.md.
+clusterName: lab
+# Layer 2 VIP, held by one control plane at a time (control-plane/01-vip.yaml)
+clusterEndpoint: https://192.168.60.10:6443
+talosVersion: 1.14.7
+kubernetesVersion: 1.37.1
+# Installer image factory.talos.dev/metal-installer/<schematic ID>:v1.14.7
+schematicId: "@../schematic.yaml"
+# Talos' PKI and tokens, created by `topf secrets`. The name matches the rule
+# in .sops.yaml, so topf writes it SOPS-encrypted.
+secretsPath: secrets.sops.yaml
+
+nodes:
+  - host: m5-01
+    ip: 192.168.60.11
+    role: control-plane
+    data: {nic0_mac: "84:47:09:92:62:fb", nic1_mac: "84:47:09:92:62:fd", storage_ip: 192.168.61.11}
+  - host: m5-02
+    ip: 192.168.60.12
+    role: control-plane
+    data: {nic0_mac: "84:47:09:92:67:16", nic1_mac: "84:47:09:92:67:14", storage_ip: 192.168.61.12}
+  - host: m5-03
+    ip: 192.168.60.13
+    role: control-plane
+    data: {nic0_mac: "84:47:09:92:62:80", nic1_mac: "84:47:09:92:62:82", storage_ip: 192.168.61.13}

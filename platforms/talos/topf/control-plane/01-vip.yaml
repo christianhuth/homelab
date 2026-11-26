@@ -1,0 +1,6 @@
+# The Kubernetes API's address (topf.yaml: clusterEndpoint), announced by one
+# control plane at a time via ARP.
+apiVersion: v1alpha1
+kind: Layer2VIPConfig
+name: 192.168.60.10
+link: nic0

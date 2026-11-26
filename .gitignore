@@ -11,3 +11,9 @@ ansible/collections/
 # Proxmox installation ISOs and their answer files (root password hash);
 # built by ansible/playbooks/proxmox-isos.yml
 platforms/proxmox/isos/
+
+# Talos: client configs and rendered machine configs hold the cluster's keys
+platforms/talos/**/talosconfig
+platforms/talos/**/kubeconfig
+platforms/talos/talstomize/_out/
+platforms/talos/topf/output/

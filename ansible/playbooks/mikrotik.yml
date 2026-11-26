@@ -76,15 +76,16 @@
         data: "{{ routeros_dhcp_networks }}"
       when: routeros_dhcp_networks is defined
 
-    - name: Fixed DHCP leases for the JetKVMs
+    # The JetKVMs by their MAC, the nodes by nic0's.
+    - name: Fixed DHCP leases for the JetKVMs and the nodes
       community.routeros.api_modify:
         path: ip dhcp-server lease
         data:
           - server: "{{ routeros_dhcp_server }}"
             address: "{{ hostvars[item].ansible_host }}"
-            mac-address: "{{ hostvars[item].mac }}"
+            mac-address: "{{ hostvars[item].mac | default(hostvars[item].nic0_mac) }}"
             comment: "{{ item }}"
-      loop: "{{ groups['kvms'] }}"
+      loop: "{{ groups['kvms'] + groups['nodes'] }}"
       when: routeros_dhcp_server is defined
 
     # A device that still holds a dynamic lease asks for its old address again,
@@ -109,5 +110,7 @@
       loop_control:
         label: "{{ item['mac-address'] }} ({{ item.address }})"
       vars:
-        fixed_macs: "{{ groups['kvms'] | map('extract', hostvars, 'mac') | list }}"
+        fixed_macs: >-
+          {{ groups['kvms'] | map('extract', hostvars, 'mac') | list
+             + groups['nodes'] | map('extract', hostvars, 'nic0_mac') | list }}
       when: routeros_dhcp_server is defined

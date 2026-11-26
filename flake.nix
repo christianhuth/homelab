@@ -22,6 +22,51 @@
           # Sets the JetKVMs' certificates (playbooks/jetkvm-certs.yml) through
           # their JSON-RPC API. A small project without releases and not in
           # nixpkgs, so built from a fixed commit.
+          # Talos tools, to try them side by side (platforms/talos): the
+          # projects' release binaries, checked against their own checksums.
+          # nixpkgs has none of them in a current version. Linux x86_64 only
+          # until one of them is picked.
+          releaseBinary =
+            { pname, version, url, hash }:
+            pkgs.stdenvNoCC.mkDerivation {
+              inherit pname version;
+              src = pkgs.fetchurl { inherit url hash; };
+              dontUnpack = true;
+              installPhase = ''
+                mkdir -p $out/bin
+                case "$src" in
+                  *.tar.gz) tar -xzf "$src" && install -Dm755 "$(find . -type f -name ${pname} | head -n 1)" $out/bin/${pname} ;;
+                  *) install -Dm755 "$src" $out/bin/${pname} ;;
+                esac
+              '';
+            };
+          talosTools = pkgs.lib.optionals (pkgs.stdenv.hostPlatform.system == "x86_64-linux") [
+            (releaseBinary {
+              pname = "talosctl";
+              version = "1.14.7";
+              url = "https://github.com/siderolabs/talos/releases/download/v1.14.7/talosctl-linux-amd64";
+              hash = "sha256-gj3rhuINefCNAAsmbmPkv/x3LugDZM5AW61WWbys+xg=";
+            })
+            (releaseBinary {
+              pname = "topf";
+              version = "0.6.2";
+              url = "https://github.com/postfinance/topf/releases/download/v0.6.2/topf_linux_amd64.tar.gz";
+              hash = "sha256-eT3IfJemVF/XPbgsNVgwZkTZ5pFAEPJjbRRwz1UnJAU=";
+            })
+            (releaseBinary {
+              pname = "talm";
+              version = "0.36.0";
+              url = "https://github.com/cozystack/talm/releases/download/v0.36.0/talm-linux-amd64.tar.gz";
+              hash = "sha256-X6aPadSHdhuXIF9Gv3NvpUsNGKeAf1idpKFZQ1x8zsM=";
+            })
+            (releaseBinary {
+              pname = "talstomize";
+              version = "1.0.4";
+              url = "https://github.com/mirceanton/talstomize/releases/download/v1.0.4/talstomize_linux_amd64.tar.gz";
+              hash = "sha256-8fZJfC73QTAgtso1xwACePh5mv2F9CKIGEAgnMCvOlA=";
+            })
+          ];
+
           jetkvm-cli = pkgs.buildGoModule {
             pname = "jetkvm-cli";
             version = "0-unstable-2026-08-08";
@@ -51,7 +96,8 @@
               ]))
               sops # secrets in the repo, encrypted for the age keys in .sops.yaml
               jetkvm-cli # `jetkvm`, the JetKVMs' API
-            ];
+            ]
+            ++ talosTools;
 
             shellHook = ''
               repo="$(git rev-parse --show-toplevel)"

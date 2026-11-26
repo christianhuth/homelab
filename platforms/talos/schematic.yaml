@@ -1,0 +1,10 @@
+# Image Factory schematic for the nodes (https://factory.talos.dev): Talos plus
+# these system extensions. Its ID, 806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3,
+# names installer images and boot media built from it.
+#   amd-ucode         microcode for the Ryzen 7 7730U
+#   realtek-firmware  firmware for the two RTL8125 2.5 GbE NICs
+customization:
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/amd-ucode
+      - siderolabs/realtek-firmware

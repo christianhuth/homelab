@@ -1,0 +1,46 @@
+# The Talos cluster "lab" with talstomize (https://github.com/mirceanton/talstomize):
+# kustomize-like layers, applied in this order: the node's name as hostname,
+# the installer image, `patches` (every node), `controlplanePatches`, the
+# node's own `patches`. No templating, so per-node values sit in per-node
+# patch files. See ../README.md.
+apiVersion: config.talstomize.dev/v1alpha1
+kind: Talstomize
+clusterName: lab
+# Layer 2 VIP, held by one control plane at a time (patches/vip.yaml)
+controlPlaneEndpoint: https://192.168.60.10:6443
+talosVersion: v1.14.7
+kubernetesVersion: v1.37.1
+# Talos' PKI and tokens, from `talosctl gen secrets`, SOPS-encrypted (../README.md)
+secrets: ./talos-secrets.sops.yaml
+installer:
+  # Same as ../schematic.yaml; talstomize resolves it to the schematic ID.
+  schematic:
+    customization:
+      systemExtensions:
+        officialExtensions:
+          - siderolabs/amd-ucode
+          - siderolabs/realtek-firmware
+
+nodes:
+  m5-01:
+    ip: 192.168.60.11
+    kind: controlplane
+    patches: [./patches/m5-01-network.yaml]
+  m5-02:
+    ip: 192.168.60.12
+    kind: controlplane
+    patches: [./patches/m5-02-network.yaml]
+  m5-03:
+    ip: 192.168.60.13
+    kind: controlplane
+    patches: [./patches/m5-03-network.yaml]
+
+patches:
+  - ./patches/install.yaml
+  - ./patches/kubernetes-network.yaml
+  - ./patches/node-ip.yaml
+controlplanePatches:
+  - ./patches/vip.yaml
+  - ./patches/etcd.yaml
+  - ./patches/workloads-on-control-planes.yaml
+workerPatches: []

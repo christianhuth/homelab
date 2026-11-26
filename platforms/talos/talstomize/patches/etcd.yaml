@@ -1,0 +1,5 @@
+# etcd talks over nic0's network too, not the storage network.
+cluster:
+  etcd:
+    advertisedSubnets:
+      - 192.168.60.0/24

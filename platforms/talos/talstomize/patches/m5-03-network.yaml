@@ -1,0 +1,24 @@
+# m5-03: nic0 and nic1 by MAC (nic0 on xavi's odd port, nic1 on the even one).
+# nic0 takes its address from busquets, nic1 gets the storage address.
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: nic0
+selector:
+  match: mac(link.permanent_addr) == "84:47:09:92:62:80"
+---
+apiVersion: v1alpha1
+kind: LinkAliasConfig
+name: nic1
+selector:
+  match: mac(link.permanent_addr) == "84:47:09:92:62:82"
+---
+apiVersion: v1alpha1
+kind: DHCPv4Config
+name: nic0
+---
+apiVersion: v1alpha1
+kind: LinkConfig
+name: nic1
+up: true
+addresses:
+  - address: 192.168.61.13/24

@@ -1,0 +1,9 @@
+# Talos goes on the 1 TB AirDisk; the 2 TB Kioxia stays free for Rook-Ceph.
+# By model: the kernel numbers the NVMe disks in whatever order they come up.
+# topf adds the installer image (topf.yaml: talosVersion, schematicId).
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+provisioning:
+  diskSelector:
+    match: disk.model.startsWith("AirDisk")
+  wipe: true
