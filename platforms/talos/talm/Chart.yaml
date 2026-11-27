@@ -18,7 +18,7 @@ templateOptions:
   # line ships. Replace it with the version your cluster runs.
   talosVersion: "v1.14"
   withSecrets: "secrets.yaml"
-  kubernetesVersion: "v1.37.0"
+  kubernetesVersion: "v1.37.1"
   full: false
 applyOptions:
   preserve: false

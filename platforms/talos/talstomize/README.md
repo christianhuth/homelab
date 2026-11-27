@@ -23,9 +23,11 @@ talstomize build .              # renders and validates _out/<node>.yaml and _ou
 talstomize apply -f . -- --insecure
 export TALOSCONFIG=$PWD/_out/talosconfig
 talosctl -n 192.168.60.11 -e 192.168.60.11 bootstrap      # etcd, once, on one node
-talosctl -n 192.168.60.11 -e 192.168.60.10 kubeconfig .   # writes ./kubeconfig (not in git)
+# talosctl talks to the nodes' own addresses, not the VIP: the VIP depends on
+# etcd, so it may be gone exactly when talosctl is needed to repair things.
+talosctl -n 192.168.60.11 -e 192.168.60.11,192.168.60.12,192.168.60.13 kubeconfig .   # writes ./kubeconfig (not in git)
 export KUBECONFIG=$PWD/kubeconfig
-talosctl -n 192.168.60.11 -e 192.168.60.10 health
+talosctl -n 192.168.60.11 -e 192.168.60.11,192.168.60.12,192.168.60.13 health
 kubectl get nodes -o wide
 ```
 
@@ -35,9 +37,9 @@ Later:
 talstomize diff -f .            # config, Talos version, extensions, Kubernetes version vs. the nodes; exit 1 on differences
 talstomize apply -f .           # roll a change out
 # Upgrade: raise talosVersion, then per node, one at a time
-talosctl -n 192.168.60.11 -e 192.168.60.10 upgrade \
+talosctl -n 192.168.60.11 -e 192.168.60.11,192.168.60.12,192.168.60.13 upgrade \
   --image factory.talos.dev/metal-installer/806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3:v<version>
-talosctl -n 192.168.60.11 -e 192.168.60.10 upgrade-k8s --to <version>
+talosctl -n 192.168.60.11 -e 192.168.60.11,192.168.60.12,192.168.60.13 upgrade-k8s --to <version>
 
 # All nodes back to maintenance mode
 talosctl -n 192.168.60.11,192.168.60.12,192.168.60.13 -e 192.168.60.11 reset \

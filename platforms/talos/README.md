@@ -24,7 +24,7 @@ The same in every folder, so the tools can be compared on equal terms.
 | --- | --- |
 | Talos / Kubernetes | 1.14.7 / 1.37.1 |
 | Name | `lab` |
-| API endpoint | `https://192.168.60.10:6443`, a Layer 2 VIP on nic0, held by one control plane at a time |
+| API endpoint | `https://192.168.60.10:6443`, Talos' Layer 2 VIP on nic0, held by one control plane at a time. For kubectl and other clients of the Kubernetes API; `talosctl` uses the nodes' own addresses, since the VIP depends on etcd |
 | Nodes | m5-01..03 at 192.168.60.11..13, all three control planes, running workloads too |
 | nic0 | by MAC (`LinkAliasConfig`), DHCP: a fixed lease from busquets. PXE and maintenance mode use the same address |
 | nic1 | by MAC, 192.168.61.11..13/24, the storage network |
@@ -44,6 +44,12 @@ The same in every folder, so the tools can be compared on equal terms.
    every node's pod network and restarting every pod, so instead the cluster
    gets rebuilt with the new CNI, which Talos makes cheap.
 3. **Rook-Ceph** on the Kioxias. Only now: a rebuild wipes it too.
+   Possibly before that: **kube-vip** instead of Talos' VIP. Talos' VIP only
+   moves when etcd or the kube-apiserver pod stops; kube-vip's leader
+   election runs over the Kubernetes API, so a node whose API path is broken
+   loses the VIP, and it can balance the API across all three nodes. It
+   would run as a DaemonSet reaching the API through KubePrism, with
+   `Layer2VIPConfig` removed.
 4. **Cluster API.**
 
 ## Before the first try

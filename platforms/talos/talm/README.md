@@ -8,11 +8,19 @@ template on `talm apply`. talm reads disks and NICs off the live node and fills
 the template with them.
 
 Set up with `talm init -p generic -N lab --cluster-endpoint https://192.168.60.10:6443`.
-Changed in `values.yaml`: `floatingIP` and `vipLink` (the VIP on nic0),
+`Chart.yaml` holds defaults for talm's command-line flags; changed there:
+`kubernetesVersion` (v1.37.1, like the other two examples). Changed in `values.yaml`: `floatingIP` and `vipLink` (the VIP on nic0),
 `clusterName`, `podSubnets`, `serviceSubnets`, `advertisedSubnets` (kubelet and
 etcd on 192.168.60.0/24). The node files add the install disk and image, the
 hostname, nic0/nic1 by MAC, nic1's storage address, and workloads on control
 planes.
+
+The node files hold only these overrides, not a rendered configuration as in
+talm's usual workflow (`talm template … -i > nodes/<node>.yaml`, then edited).
+So they stay short and a change to one shows up as a small diff. Never run
+`talm template -I` on them: it replaces the whole file with the rendered
+template and drops the overrides. `talm apply --dry-run` shows the merged
+result.
 
 **Install disk:** in maintenance mode, the chart takes the first disk it
 finds, often the 2 TB Kioxia. The node files override that with
