@@ -1,0 +1,20 @@
+# Values for talos-operator's chart (the dependency in Chart.yaml)
+talos-operator:
+  image:
+    # The chart's default is "latest", not its own version: raise this
+    # together with the dependency's version in Chart.yaml.
+    tag: v0.8.0
+    pullPolicy: IfNotPresent
+  # One replica only: the chart doesn't turn on the operator's leader election
+  # (--leader-elect), so several replicas would all act on the nodes at once.
+  replicaCount: 1
+  # The operator's web UI, on while trying the operator out. It shows the
+  # operator's resources and their events, and can create, change and delete
+  # them, with no login at all: only through a port-forward, never exposed
+  # (deleting a TalosControlPlane with deletionPolicy reset wipes its nodes).
+  #   kubectl -n talos-operator port-forward svc/talos-operator-ui 8082
+  ui:
+    enabled: true
+    image:
+      tag: v0.8.0 # like image.tag above; the chart's default is "latest"
+      pullPolicy: IfNotPresent

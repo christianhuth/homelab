@@ -1,0 +1,11 @@
+# talos-operator's upstream chart with the homelab's values (values.yaml).
+# Installed by ../install-operator.sh; never published, so the version stays.
+apiVersion: v2
+name: homelab-talos-operator
+description: talos-operator's upstream chart with the homelab's values
+type: application
+version: 0.0.0
+dependencies:
+  - name: talos-operator
+    repository: https://alperencelik.github.io/helm-charts
+    version: 0.8.0 # with it, image.tag in values.yaml

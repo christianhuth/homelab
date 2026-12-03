@@ -1,0 +1,169 @@
+# pep, the root cluster on m5-01..03 (see ../README.md for the values), for
+# talos-operator. The operator renders every node's Talos configuration from
+# this resource and keeps the nodes on it: install, Talos and Kubernetes
+# upgrades, config changes, and undoing changes made on a node by hand.
+#
+# It renders Talos 1.13's format, also on Talos 1.14: changes to the main
+# document, and to the documents it generates itself (HostnameConfig), go into
+# configPatches; standalone documents go into additionalConfig. Global entries
+# come first, a machine's own after them.
+apiVersion: talos.alperen.cloud/v1alpha1
+kind: TalosControlPlane
+metadata:
+  name: pep
+  namespace: talos-operator
+spec:
+  mode: metal
+  version: v1.14.7
+  kubeVersion: v1.37.1
+  # pep.lab.christianhuth.dev: an A record for Talos' VIP, 192.168.60.10
+  # (ansible/inventory/hosts.yml, group clusters; playbooks/dns.yml)
+  endpoint: https://pep.lab.christianhuth.dev:6443
+  # Cluster 1 in network/kubernetes
+  podCIDR:
+    - 10.210.0.0/16
+  serviceCIDR:
+    - 10.211.0.0/16
+  # Fixed at the first start; another CNI means rebuilding the cluster.
+  cni:
+    name: flannel
+  # Deleting this resource leaves the nodes alone. The default, reset, wipes
+  # them, e.g. when Argo CD prunes the resource after it left Git.
+  deletionPolicy: preserve
+  # Talos upgrades go one node at a time. Config changes don't: they reach all
+  # nodes at once (README.md).
+  rolloutStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  metalSpec:
+    machineSpec:
+      # ../schematic.yaml, without a tag: the operator adds spec.version, so a
+      # Talos upgrade only changes `version` above.
+      image: factory.talos.dev/metal-installer/806aea9f1e36329539432941306303f3e1ccb881975d1d095797bc082e1051c3
+      wipe: true
+      allowSchedulingOnControlPlanes: true
+      configPatches:
+        - machine:
+            install:
+              # The operator picks an install disk itself, and picked the
+              # Kioxia's old Ceph volume on the first start; NVMe numbering
+              # varies between boots, too. diskSelector always wins.
+              diskSelector:
+                model: AirDisk*
+            # Kubelet and etcd on nic0's network, not on the storage network
+            kubelet:
+              nodeIP:
+                validSubnets:
+                  - 192.168.60.0/24
+          cluster:
+            etcd:
+              advertisedSubnets:
+                - 192.168.60.0/24
+            apiServer:
+              # The API's certificate also for its name and the VIP itself
+              certSANs:
+                - pep.lab.christianhuth.dev
+                - 192.168.60.10
+              # Talos' default Pod Security setup, which the operator removes
+              admissionControl:
+                - name: PodSecurity
+                  configuration:
+                    apiVersion: pod-security.admission.config.k8s.io/v1alpha1
+                    kind: PodSecurityConfiguration
+                    defaults:
+                      audit: restricted
+                      audit-version: latest
+                      enforce: baseline
+                      enforce-version: latest
+                      warn: restricted
+                      warn-version: latest
+                    exemptions:
+                      namespaces:
+                        - kube-system
+                      runtimeClasses: []
+                      usernames: []
+      additionalConfig:
+        # The Kubernetes API's address, announced by one control plane at a
+        # time via ARP
+        - apiVersion: v1alpha1
+          kind: Layer2VIPConfig
+          name: 192.168.60.10
+          link: nic0
+        # nic0 takes its address from busquets: a fixed lease, the address
+        # maintenance mode uses too, which is how the operator finds a node
+        - apiVersion: v1alpha1
+          kind: DHCPv4Config
+          name: nic0
+    # Per node: hostname, nic0 and nic1 by MAC (nic0 on xavi's odd ports, nic1
+    # on the even ones), nic1's storage address
+    machines:
+      - address: 192.168.60.11
+        configPatches:
+          - apiVersion: v1alpha1
+            kind: HostnameConfig
+            auto: "off"
+            hostname: m5-01
+        additionalConfig:
+          - apiVersion: v1alpha1
+            kind: LinkAliasConfig
+            name: nic0
+            selector:
+              match: mac(link.permanent_addr) == "84:47:09:92:62:fb"
+          - apiVersion: v1alpha1
+            kind: LinkAliasConfig
+            name: nic1
+            selector:
+              match: mac(link.permanent_addr) == "84:47:09:92:62:fd"
+          - apiVersion: v1alpha1
+            kind: LinkConfig
+            name: nic1
+            up: true
+            addresses:
+              - address: 192.168.61.11/24
+      - address: 192.168.60.12
+        configPatches:
+          - apiVersion: v1alpha1
+            kind: HostnameConfig
+            auto: "off"
+            hostname: m5-02
+        additionalConfig:
+          - apiVersion: v1alpha1
+            kind: LinkAliasConfig
+            name: nic0
+            selector:
+              match: mac(link.permanent_addr) == "84:47:09:92:67:16"
+          - apiVersion: v1alpha1
+            kind: LinkAliasConfig
+            name: nic1
+            selector:
+              match: mac(link.permanent_addr) == "84:47:09:92:67:14"
+          - apiVersion: v1alpha1
+            kind: LinkConfig
+            name: nic1
+            up: true
+            addresses:
+              - address: 192.168.61.12/24
+      - address: 192.168.60.13
+        configPatches:
+          - apiVersion: v1alpha1
+            kind: HostnameConfig
+            auto: "off"
+            hostname: m5-03
+        additionalConfig:
+          - apiVersion: v1alpha1
+            kind: LinkAliasConfig
+            name: nic0
+            selector:
+              match: mac(link.permanent_addr) == "84:47:09:92:62:80"
+          - apiVersion: v1alpha1
+            kind: LinkAliasConfig
+            name: nic1
+            selector:
+              match: mac(link.permanent_addr) == "84:47:09:92:62:82"
+          - apiVersion: v1alpha1
+            kind: LinkConfig
+            name: nic1
+            up: true
+            addresses:
+              - address: 192.168.61.13/24

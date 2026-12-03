@@ -12,8 +12,13 @@ ansible/collections/
 # built by ansible/playbooks/proxmox-isos.yml
 platforms/proxmox/isos/
 
+# Talos boot media from the Image Factory; platforms/talos/README.md
+platforms/talos/isos/
+
 # Talos: client configs and rendered machine configs hold the cluster's keys
 platforms/talos/**/talosconfig
-platforms/talos/**/kubeconfig
+platforms/talos/**/*kubeconfig
 platforms/talos/talstomize/_out/
 platforms/talos/topf/output/
+# Upstream charts, downloaded as pinned in Chart.lock
+platforms/talos/talos-operator/bootstrap/talos-operator/charts/

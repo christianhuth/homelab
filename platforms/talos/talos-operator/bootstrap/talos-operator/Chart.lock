@@ -1,0 +1,6 @@
+dependencies:
+- name: talos-operator
+  repository: https://alperencelik.github.io/helm-charts
+  version: 0.8.0
+digest: sha256:55894861c198547f65022d8162a9904c68615bd86bae710319e6d81116b20c15
+generated: "2026-12-01T21:27:47.188409449+01:00"
