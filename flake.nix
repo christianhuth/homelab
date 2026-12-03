@@ -19,9 +19,6 @@
       devShells = forAllSystems (
         pkgs:
         let
-          # Sets the JetKVMs' certificates (playbooks/jetkvm-certs.yml) through
-          # their JSON-RPC API. A small project without releases and not in
-          # nixpkgs, so built from a fixed commit.
           # Talos tools, to try them side by side (platforms/talos): the
           # projects' release binaries, checked against their own checksums.
           # nixpkgs has none of them in a current version. Linux x86_64 only
@@ -32,12 +29,16 @@
               inherit pname version;
               src = pkgs.fetchurl { inherit url hash; };
               dontUnpack = true;
+              nativeBuildInputs = [ pkgs.installShellFiles ];
               installPhase = ''
                 mkdir -p $out/bin
                 case "$src" in
                   *.tar.gz) tar -xzf "$src" && install -Dm755 "$(find . -type f -name ${pname} | head -n 1)" $out/bin/${pname} ;;
                   *) install -Dm755 "$src" $out/bin/${pname} ;;
                 esac
+                # bash completion, which bash-completion picks up through the
+                # dev shell's XDG_DATA_DIRS on the first Tab, like kubectl's
+                installShellCompletion --cmd ${pname} --bash <(HOME=$TMPDIR $out/bin/${pname} completion bash)
               '';
             };
           talosTools = pkgs.lib.optionals (pkgs.stdenv.hostPlatform.system == "x86_64-linux") [
@@ -67,6 +68,9 @@
             })
           ];
 
+          # Sets the JetKVMs' certificates (playbooks/jetkvm-certs.yml) through
+          # their JSON-RPC API. A small project without releases and not in
+          # nixpkgs, so built from a fixed commit.
           jetkvm-cli = pkgs.buildGoModule {
             pname = "jetkvm-cli";
             version = "0-unstable-2026-08-08";
@@ -96,6 +100,12 @@
               ]))
               sops # secrets in the repo, encrypted for the age keys in .sops.yaml
               jetkvm-cli # `jetkvm`, the JetKVMs' API
+              # talos-operator (platforms/talos/talos-operator): a throwaway
+              # Kubernetes cluster in Docker to run it from, and the clients
+              kind
+              kubectl
+              kubernetes-helm
+              jq
             ]
             ++ talosTools;
 
@@ -105,6 +115,10 @@
               # ansible.cfg lives in ansible/. This makes it apply from anywhere
               # in the repo, not only when running Ansible from that directory.
               export ANSIBLE_CONFIG="$repo/ansible/ansible.cfg"
+
+              # talosctl talks to pep, the only Talos cluster so far. Its
+              # talosconfig comes from platforms/talos/talos-operator/get-configs.sh.
+              export TALOSCONFIG="$HOME/.talos/configs/homelab/pep.yaml"
 
               # The collections come from ansible/requirements.yml. Reinstall them
               # whenever that file differs from the last install, which the
