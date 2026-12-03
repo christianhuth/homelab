@@ -1,0 +1,96 @@
+# Gives the Let's Encrypt account a new key (acme_account_key in
+# group_vars/all/acme.sops.yaml), for when the old one got out. Let's Encrypt
+# swaps the key of the existing account, so the account, its certificates and
+# their renewals stay; the old key stops working right away.
+#
+# Done for the production CA and, if the account exists there, the staging CA.
+# The new key goes straight into acme.sops.yaml (sops set, nothing printed);
+# commit that file afterwards. Proxmox' ACME accounts have keys of their own
+# and stay as they are.
+#
+#   ansible-playbook ansible/playbooks/acme-account-key.yml --check   # which accounts
+#   ansible-playbook ansible/playbooks/acme-account-key.yml
+- name: New key for the Let's Encrypt account
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    acme_directories:
+      - https://acme-v02.api.letsencrypt.org/directory
+      - https://acme-staging-v02.api.letsencrypt.org/directory
+    acme_sops_file: "{{ playbook_dir }}/../inventory/group_vars/all/acme.sops.yaml"
+  tasks:
+    - name: A private temporary directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: .acme-key
+      register: tmp
+      check_mode: false
+
+    - name: Roll over and store the new key
+      block:
+        # Same type as the old key
+        - name: Create the new key
+          community.crypto.openssl_privatekey:
+            path: "{{ tmp.path }}/new.pem"
+            type: ECC
+            curve: secp256r1
+            mode: "0600"
+          check_mode: false
+
+        - name: Which CAs know the account
+          community.crypto.acme_account_info:
+            acme_directory: "{{ item }}"
+            acme_version: 2
+            account_key_content: "{{ acme_account_key }}"
+          loop: "{{ acme_directories }}"
+          register: accounts
+
+        - name: Switch the account to the new key
+          community.crypto.acme_account:
+            acme_directory: "{{ item.item }}"
+            acme_version: 2
+            account_key_content: "{{ acme_account_key }}"
+            new_account_key_src: "{{ tmp.path }}/new.pem"
+            state: changed_key
+          loop: "{{ accounts.results | selectattr('exists') | list }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        # From here on only the new key works. no_log: the value is the key.
+        - name: Store the new key in acme.sops.yaml
+          ansible.builtin.command:
+            argv: [sops, set, --value-stdin, "{{ acme_sops_file }}", '["acme_account_key"]']
+            stdin: "{{ lookup('ansible.builtin.file', tmp.path ~ '/new.pem', rstrip=false) | to_json }}"
+            stdin_add_newline: false
+          no_log: true
+
+        - name: The account answers to the key in acme.sops.yaml
+          community.crypto.acme_account_info:
+            acme_directory: "{{ item.item }}"
+            acme_version: 2
+            account_key_content: "{{ lookup('ansible.builtin.pipe', 'sops decrypt --extract ' ~ ('[\"acme_account_key\"]' | quote) ~ ' ' ~ (acme_sops_file | quote)) }}"
+          loop: "{{ accounts.results | selectattr('exists') | list }}"
+          loop_control:
+            label: "{{ item.item }}"
+          register: check
+          failed_when: not check.exists
+          when: not ansible_check_mode
+
+        - name: Remove the temporary directory
+          ansible.builtin.file:
+            path: "{{ tmp.path }}"
+            state: absent
+          check_mode: false
+
+      # Should storing the key fail after the switch, the new key is only in
+      # the temporary directory: keep it, and say how to store it by hand.
+      rescue:
+        - name: Keep the new key
+          ansible.builtin.fail:
+            msg: >-
+              Failed at "{{ ansible_failed_task.name }}". The new key stays in
+              {{ tmp.path }}/new.pem. If the account already switched to it, store
+              it by hand: jq -Rs . < {{ tmp.path }}/new.pem | sops set --value-stdin
+              {{ acme_sops_file }} '["acme_account_key"]', then delete that
+              directory.

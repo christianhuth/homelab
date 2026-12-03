@@ -87,7 +87,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | `nas_ansible_password` | the DSM user `ansible` on the NAS |
 | `pig_sudo_password` | sudo on PiG for the user Ansible logs in as (for now `huthcn`) |
 | `adguard_admin_password` | AdGuard Home's web UI, user `adguard_admin_user` |
-| `acme_account_key` (in `acme.sops.yaml`) | Let's Encrypt account key, generated once |
+| `acme_account_key` (in `acme.sops.yaml`) | Let's Encrypt account key, generated once; a new one with `playbooks/acme-account-key.yml` |
 
 ## Playbooks
 
@@ -95,6 +95,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | --------------------- | ------------------------------------------------------ |
 | `playbooks/check.yml` | can Ansible decrypt the secrets, and are they all set? |
 | `playbooks/dns.yml`   | A records `<name>.lab.christianhuth.dev` at Cloudflare for every device with an address; removes stale ones under `lab` |
+| `playbooks/acme-account-key.yml` | a new key for the Let's Encrypt account (production and staging CA), stored straight in `acme.sops.yaml`; the account and its certificates stay, the old key stops working |
 | `playbooks/mikrotik-certs.yml` | Let's Encrypt certificates for the MikroTiks (DNS-01 at Cloudflare, upload over SSH), for WebFig and the API; renews 30 days before expiry |
 | `playbooks/jetkvm-certs.yml` | Let's Encrypt certificates for the JetKVMs' web UI (DNS-01 at Cloudflare, set through their API with jetkvm-cli); renews 30 days before expiry |
 | `playbooks/nas-certs.yml` | the NAS behind its names: Let's Encrypt certificate for `nas.lab.christianhuth.dev` and `*.nas.lab.christianhuth.dev` (DSM's default certificate), and one rule in DSM's reverse proxy per service in `nas_services` |
