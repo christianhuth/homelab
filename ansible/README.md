@@ -61,7 +61,7 @@ URLs*: `https://plex.nas.lab.christianhuth.dev:443`.
 | --------------------------------------------- | -------------------------------------------------------------- |
 | `ansible.cfg`                                 | inventory, local collections, the SOPS vars plugin             |
 | `requirements.yml`                            | collections, pinned                                            |
-| `inventory/hosts.yml`                         | every device, grouped: `mikrotik` (`routers`, `switches`), `services`, `nodes`, plus one group for the platform on the nodes (`proxmox`) |
+| `inventory/hosts.yml`                         | every device, grouped: `mikrotik` (`routers`, `switches`), `services`, `kvms`, `nodes`, plus one group for the platform on the nodes (`proxmox`); `clusters`: Kubernetes APIs, for their DNS records only |
 | `inventory/group_vars/all/vars.yml`           | Cloudflare zone, lab domain, DNS server                        |
 | `inventory/group_vars/all/network.yml`        | the IP plan as data: VLANs and WireGuard networks              |
 | `inventory/group_vars/all/secrets.sops.yaml`  | secrets, encrypted (`sops edit ...`)                           |
