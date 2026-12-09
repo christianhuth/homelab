@@ -106,6 +106,7 @@
               kubectl
               kubernetes-helm
               jq
+              kubeseal # Sealed Secrets (gitops/): secrets sealed for a cluster's controller
             ]
             ++ talosTools;
 
@@ -119,6 +120,12 @@
               # talosctl talks to pep, the only Talos cluster so far. Its
               # talosconfig comes from platforms/talos/talos-operator/get-configs.sh.
               export TALOSCONFIG="$HOME/.talos/configs/homelab/pep.yaml"
+
+              # Where kubeseal finds the Sealed Secrets controller in every
+              # cluster (gitops/apps/baseline/sealed-secrets). The cluster
+              # itself comes from --kubeconfig.
+              export SEALED_SECRETS_CONTROLLER_NAME=sealed-secrets
+              export SEALED_SECRETS_CONTROLLER_NAMESPACE=sealed-secrets
 
               # The collections come from ansible/requirements.yml. Reinstall them
               # whenever that file differs from the last install, which the
