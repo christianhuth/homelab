@@ -63,7 +63,7 @@ What every cluster gets, from [apps/baseline](apps/baseline/):
   external-dns writes there, marking its records with the cluster's name.
   Ansible's `dns.yml`, which removes A records under `lab` that belong to no
   device, leaves every name below a cluster of its group `clusters` alone.
-- **The shared Gateway** (`shared` in `envoy-gateway-system`) listens on HTTP
+- **The shared Gateway** (`default` in `envoy-gateway-system`) listens on HTTP
   and HTTPS for `*.<cluster>.lab.christianhuth.dev`, with a wildcard
   certificate from cert-manager. An app only brings an HTTPRoute with its
   hostname (`sectionName: https`); external-dns publishes it, pointing at

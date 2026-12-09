@@ -14,5 +14,5 @@ sealed-secrets-web:
 route:
   hostname: ""
   gateway:
-    name: shared
+    name: default
     namespace: envoy-gateway-system

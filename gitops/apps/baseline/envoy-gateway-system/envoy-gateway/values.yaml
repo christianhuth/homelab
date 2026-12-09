@@ -6,7 +6,7 @@ gateway-helm: {}
 # Its address comes from a Service of type LoadBalancer, so it only gets one
 # once the cluster hands out LoadBalancer IPs.
 gateway:
-  name: shared
+  name: default
   # The cluster's subdomain, e.g. pep.lab.christianhuth.dev
   domain: ""
   # ClusterIssuer of the wildcard certificate (apps/baseline/cert-manager)
