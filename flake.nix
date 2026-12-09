@@ -107,6 +107,7 @@
               kubernetes-helm
               jq
               kubeseal # Sealed Secrets (gitops/): secrets sealed for a cluster's controller
+              yq-go # edits YAML in place, e.g. gitops/bootstrap/seal-cloudflare-token.sh
             ]
             ++ talosTools;
 
