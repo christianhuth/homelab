@@ -22,7 +22,7 @@ apply_hub_app() {
     local chart=$gitops/apps/hub/argocd/$1
     helm dependency update "$chart"
     helm template "$1" "$chart" \
-        --namespace argocd --include-crds \
+        --namespace argocd --include-crds --skip-tests \
         --kube-version "$(k version -o json | jq -r .serverVersion.gitVersion)" \
         | k apply --server-side --field-manager argocd-controller -n argocd -f -
 }
@@ -30,9 +30,19 @@ apply_hub_app() {
 # Sealed Secrets' sealing key from its backup, before Argo CD starts the
 # controller: the controller then keeps it instead of making a new one, so the
 # SealedSecrets in Git stay readable. Skipped before the first backup.
-if [[ -f sealing-key.sops.yaml ]]; then
+if [[ -f backups/sealing-key.sops.yaml ]]; then
     k create namespace sealed-secrets --dry-run=client -o yaml | k apply --server-side -f -
-    sops decrypt sealing-key.sops.yaml | k apply --server-side -f -
+    sops decrypt backups/sealing-key.sops.yaml | k apply --server-side -f -
+fi
+
+# talos-operator's state for pep (the Talos PKI and what it last applied),
+# from its backup (platforms/talos/talos-operator/backup-state.sh), before
+# Argo CD starts the operator: it then takes pep over as it is instead of
+# making a new PKI. Not a SealedSecret: the operator keeps writing to it, and
+# Sealed Secrets would put it back every time.
+if [[ -f backups/pep-state.sops.yaml ]]; then
+    k create namespace talos-operator --dry-run=client -o yaml | k apply --server-side -f -
+    sops decrypt backups/pep-state.sops.yaml | k apply --server-side -f -
 fi
 
 # Argo CD itself

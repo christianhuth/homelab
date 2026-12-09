@@ -3,8 +3,13 @@
 # talosconfig to ~/.talos/configs/homelab/pep.yaml, both from the Secrets
 # talos-operator keeps. Overwrites them, e.g. after a rebuild. See README.md.
 #
+# After pep's first start, from the kind cluster, or on another laptop. Both
+# certificates are valid for a year; new ones come from the PKI's backup
+# (README.md, Access), not from here.
+#
 #   ./get-configs.sh               from the kind cluster talos-bootstrap
-#   ./get-configs.sh <kubeconfig>  from the cluster the operator runs in
+#   ./get-configs.sh <kubeconfig>  from another cluster the operator runs in,
+#                                  e.g. ~/.kube/configs/homelab/pep.yaml
 set -euo pipefail
 
 kubeconfig=$(realpath "${1:-$(dirname "$0")/bootstrap/bootstrap.kubeconfig}")

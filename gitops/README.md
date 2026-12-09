@@ -2,12 +2,13 @@
 
 Argo CD on `pep`, the hub, deploys everything above Kubernetes from this
 folder, to `pep` and later to the spokes `l8s-01`, `l8s-02`, … (hub and
-spoke). Talos itself, below Kubernetes, stays with talos-operator
-([../platforms/talos](../platforms/talos/README.md)).
+spoke). Talos itself, below Kubernetes, belongs to talos-operator, which
+Argo CD runs on `pep` as a hub app too
+([../platforms/talos/talos-operator](../platforms/talos/talos-operator/README.md)).
 
 | Folder | What |
 | --- | --- |
-| [bootstrap/](bootstrap/) | Per cluster, what has to be in place before Argo CD can manage it, applied by hand. `pep/`: `install.sh` (Argo CD and its configuration), the sealing key backup. For any cluster: `backup-sealing-key.sh`, `seal-cloudflare-token.sh` |
+| [bootstrap/](bootstrap/) | Per cluster, what has to be in place before Argo CD can manage it, applied by hand. `pep/`: `install.sh` (Argo CD and its configuration), `backups/` with what it restores first (Sealed Secrets' sealing key, talos-operator's state). For any cluster: `backup-sealing-key.sh`, `seal-cloudflare-token.sh` |
 | [apps/](apps/) | `<group>/<namespace>/<app>/`: one wrapper chart per app, the upstream chart as a dependency plus our values. `baseline/` on every cluster, `hub/` on the hub, later `scenarios/<name>/{hub,spoke}` |
 | [apps/hub/argocd/argocd-configuration](apps/hub/argocd/argocd-configuration/) | Argo CD's configuration, a hub app like any other: `files/projects/` (AppProjects), `files/clusters/` (the clusters Argo CD deploys to, with their labels), `files/appsets/` (ApplicationSets) |
 | [clusters/](clusters/) | `<cluster>/values/`: a cluster's own values for apps |
@@ -126,7 +127,11 @@ ApplicationSets get it from Argo CD.
 
 ## Starting on pep
 
-Once, and again after `pep` was rebuilt. Argo CD reads
+Once, and again after `pep` was rebuilt, right after `pep`'s first start
+from the kind cluster
+([../platforms/talos/talos-operator/bootstrap](../platforms/talos/talos-operator/bootstrap/README.md)),
+after `hand-over.sh prepare` there (the state backup committed and pushed,
+the operator in kind stopped). Argo CD reads
 the repo without credentials (it is public), so this folder has to be pushed
 first. From the repo, in the dev shell:
 
@@ -135,7 +140,8 @@ gitops/bootstrap/pep/install.sh            # Argo CD, then argocd-configuration
 kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n argocd get applications --watch
 ```
 
-Expected: `argocd-pep`, `argocd-configuration-pep`, `sealed-secrets-pep`,
+Expected: `argocd-pep`, `argocd-configuration-pep`, `talos-operator-pep`
+(taking `pep` over with the restored state), `sealed-secrets-pep`,
 `sealed-secrets-web-pep`, `cert-manager-pep`, `external-dns-pep` and
 `envoy-gateway-pep`, all `Synced` and `Healthy` except: external-dns and the
 issuers wait for the Cloudflare token, the Gateway's certificate for that
@@ -143,7 +149,7 @@ too, and the Gateway for an address. Then, once per cluster, and committed
 right away:
 
 ```bash
-gitops/bootstrap/backup-sealing-key.sh     # gitops/bootstrap/pep/sealing-key.sops.yaml
+gitops/bootstrap/backup-sealing-key.sh     # gitops/bootstrap/pep/backups/sealing-key.sops.yaml
 gitops/bootstrap/seal-cloudflare-token.sh  # cloudflareApiToken in gitops/clusters/pep/values/
 ```
 
@@ -186,10 +192,8 @@ kubectl create secret generic <name> -n <namespace> --from-literal=<key>=<value>
 
 ## Next
 
-- talos-operator into `pep` as a hub app: seal `pep-state`, stop the
-  operator in the kind cluster, then the app with the SealedSecret ahead of
-  `pep.yaml`. The operator must find the state before it sees `pep`, or it
-  creates a new PKI.
+- LoadBalancer IPs (MetalLB), so the Gateway gets an address; then Argo CD
+  and Sealed Secrets Web on their own names.
 - Spokes: their bootstrap in `bootstrap/<cluster>/` (e.g. the ServiceAccount
   and ClusterRoleBinding the hub's Argo CD logs in with), and registering
   Cluster API's clusters in Argo CD with their labels.

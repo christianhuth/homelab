@@ -1,7 +1,10 @@
-# pep, the root cluster on m5-01..03 (see ../README.md for the values), for
-# talos-operator. The operator renders every node's Talos configuration from
-# this resource and keeps the nodes on it: install, Talos and Kubernetes
-# upgrades, config changes, and undoing changes made on a node by hand.
+# pep, the root cluster on m5-01..03 (see platforms/talos/README.md for the
+# values), for talos-operator. The operator renders every node's Talos
+# configuration from this resource and keeps the nodes on it: install, Talos
+# and Kubernetes upgrades, config changes, and undoing changes made on a node
+# by hand. It runs on pep itself (this chart), apart from the first start
+# (platforms/talos/talos-operator/bootstrap). Plain YAML, no Helm templating:
+# the kind bootstrap applies it as it is, too.
 #
 # It renders Talos 1.13's format, also on Talos 1.14: changes to the main
 # document, and to the documents it generates itself (HostnameConfig), go into
@@ -12,6 +15,12 @@ kind: TalosControlPlane
 metadata:
   name: pep
   namespace: talos-operator
+  annotations:
+    # After the operator and its CRDs (dry run skipped: they come with the
+    # same sync). Never pruned by Argo CD, not even when it leaves Git: it is
+    # the cluster the operator, and Argo CD, run on.
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: Prune=false,SkipDryRunOnMissingResource=true
 spec:
   mode: metal
   version: v1.14.7

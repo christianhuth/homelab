@@ -25,7 +25,5 @@ platforms/talos/topf/output/
 # `helm dependency update` (or Argo CD) as pinned in their Chart.yaml, and the
 # Chart.lock it writes. Not talm's charts/talm, which talm ships with the
 # project.
-platforms/talos/talos-operator/bootstrap/talos-operator/charts/
-platforms/talos/talos-operator/bootstrap/talos-operator/Chart.lock
 gitops/apps/**/charts/
 gitops/apps/**/Chart.lock

@@ -1,8 +1,8 @@
 ---
 apiVersion: v2
-name: homelab-talos-operator
+name: talos-operator
 version: 0.0.0
 dependencies:
   - name: talos-operator
     repository: https://alperencelik.github.io/helm-charts
-    version: 0.8.0 # with it, image.tag in values.yaml
+    version: 0.8.0

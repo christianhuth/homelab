@@ -1,23 +1,39 @@
 #!/usr/bin/env bash
-# Installs or updates talos-operator from the chart in talos-operator/ (its
-# version is pinned in talos-operator/Chart.yaml). See README.md.
+# Puts talos-operator and pep's TalosControlPlane into the kind cluster
+# talos-bootstrap for pep's first start, from the chart Argo CD runs them
+# with on pep (gitops/apps/hub/talos-operator/talos-operator), rendered and
+# applied the way Argo CD does it (helm template, server-side apply): the
+# same objects at any time, and no Helm release. See README.md.
 #
-#   ./install-operator.sh               into the kind cluster talos-bootstrap
-#                                       (bootstrap.kubeconfig)
-#   ./install-operator.sh <kubeconfig>  into the cluster of that kubeconfig,
-#                                       e.g. pep's when the operator moves there
+#   ./install-operator.sh               into talos-bootstrap (bootstrap.kubeconfig)
+#   ./install-operator.sh <kubeconfig>  into the cluster of that kubeconfig
 set -euo pipefail
 
 # Resolved before the cd, so a path relative to where you are works too
 kubeconfig=$(realpath "${1:-$(dirname "$0")/bootstrap.kubeconfig}")
 cd "$(dirname "$0")"
+chart=../../../../gitops/apps/hub/talos-operator/talos-operator
 
-# The upstream chart into talos-operator/charts/, at the exact version in
+k() { kubectl --kubeconfig "$kubeconfig" "$@"; }
+apply() { k apply --server-side --field-manager argocd-controller -n talos-operator -f -; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# The upstream chart into the chart's charts/, at the exact version in its
 # Chart.yaml. "update", not "build": build wants the chart repository added
 # to Helm first. Neither charts/ nor the Chart.lock it writes are in Git.
-helm dependency update talos-operator
+helm dependency update "$chart"
+helm template talos-operator "$chart" \
+    --namespace talos-operator --include-crds --skip-tests \
+    --kube-version "$(k version -o json | jq -r .serverVersion.gitVersion)" \
+    > "$tmp/manifests.yaml"
 
-helm upgrade --install talos-operator talos-operator \
-    --kubeconfig "$kubeconfig" \
-    --namespace talos-operator --create-namespace \
-    --wait
+# The CRDs first: pep's TalosControlPlane only applies once they are there
+yq 'select(.kind == "CustomResourceDefinition")' "$tmp/manifests.yaml" | apply
+k wait --for condition=established --timeout 60s \
+    $(yq -N 'select(.kind == "CustomResourceDefinition") | "crd/" + .metadata.name' "$tmp/manifests.yaml")
+
+k create namespace talos-operator --dry-run=client -o yaml | apply
+yq 'select(.kind != "CustomResourceDefinition")' "$tmp/manifests.yaml" | apply
+k -n talos-operator rollout status deployment --timeout 5m

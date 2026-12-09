@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Saves a cluster's Sealed Secrets sealing key, SOPS-encrypted, to
-# <cluster>/sealing-key.sops.yaml next to this script; commit it afterwards.
-# Without it, a rebuilt cluster gets a new key and no SealedSecret in Git can
-# be read anymore. Once per cluster is enough: the key never changes
-# (keyrenewperiod "0" in apps/baseline/sealed-secrets/sealed-secrets). The
-# cluster's bootstrap puts it back (pep: pep/install.sh). See ../README.md.
+# <cluster>/backups/sealing-key.sops.yaml next to this script; commit it
+# afterwards. Without it, a rebuilt cluster gets a new key and no
+# SealedSecret in Git can be read anymore. Once per cluster is enough: the
+# key never changes (keyrenewperiod "0" in
+# apps/baseline/sealed-secrets/sealed-secrets). The cluster's bootstrap puts
+# it back (pep: pep/install.sh). See ../README.md.
 #
 #   ./backup-sealing-key.sh                         pep
 #   ./backup-sealing-key.sh <cluster> [kubeconfig]  default kubeconfig:
@@ -30,6 +31,6 @@ sops encrypt --filename-override sealing-key.sops.yaml --input-type json --outpu
     "$tmp/keys.json" > "$tmp/sealing-key.sops.yaml"
 
 # Replaced only once the new one is complete
-mkdir -p "$cluster"
-mv "$tmp/sealing-key.sops.yaml" "$cluster/sealing-key.sops.yaml"
-echo "gitops/bootstrap/$cluster/sealing-key.sops.yaml written"
+mkdir -p "$cluster/backups"
+mv "$tmp/sealing-key.sops.yaml" "$cluster/backups/sealing-key.sops.yaml"
+echo "gitops/bootstrap/$cluster/backups/sealing-key.sops.yaml written"
