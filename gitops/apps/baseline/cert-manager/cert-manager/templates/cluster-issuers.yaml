@@ -1,0 +1,30 @@
+{{- /*
+Let's Encrypt as ClusterIssuers, DNS-01 at Cloudflare. After cert-manager
+itself (sync wave 1), since its webhook checks them; the dry run is skipped
+because the CRD comes with the same sync.
+*/ -}}
+{{- $issuers := dict
+  "letsencrypt" "https://acme-v02.api.letsencrypt.org/directory"
+  "letsencrypt-staging" "https://acme-staging-v02.api.letsencrypt.org/directory" }}
+{{- range $name, $server := $issuers }}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ $name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  acme:
+    server: {{ $server }}
+    email: {{ required "acme.email is required" $.Values.acme.email }}
+    privateKeySecretRef:
+      name: {{ $name }}-account-key
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: api-token
+{{- end }}

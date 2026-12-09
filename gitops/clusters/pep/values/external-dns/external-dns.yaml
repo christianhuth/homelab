@@ -1,0 +1,9 @@
+---
+external-dns:
+  # Records only in pep's subdomain, marked as pep's
+  domainFilters:
+    - pep.lab.christianhuth.dev
+  txtOwnerId: pep
+
+# Written by gitops/bootstrap/seal-cloudflare-token.sh
+cloudflareApiToken: ""

@@ -1,0 +1,22 @@
+---
+external-dns:
+  provider:
+    name: cloudflare
+  env:
+    - name: CF_API_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: cloudflare-api-token
+          key: api-token
+  # Names from Services of type LoadBalancer and from the Gateway API's
+  # HTTPRoutes, pointing at their Gateway's address
+  sources:
+    - service
+    - gateway-httproute
+  # Records it made itself (marked by a TXT record with its owner) also go
+  # away again; records of anyone else stay untouched
+  policy: sync
+
+# Cloudflare's API token, sealed for this cluster, namespace external-dns and
+# the Secret cloudflare-api-token
+cloudflareApiToken: ""

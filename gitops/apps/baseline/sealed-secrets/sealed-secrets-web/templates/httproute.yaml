@@ -1,0 +1,24 @@
+{{- /*
+Sealed Secrets Web on the cluster's shared Gateway, HTTPS only. The dry run
+is skipped because the Gateway API's CRDs come from another Application.
+*/ -}}
+{{- with .Values.route.hostname }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sealed-secrets-web
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  parentRefs:
+    - name: {{ $.Values.route.gateway.name }}
+      namespace: {{ $.Values.route.gateway.namespace }}
+      sectionName: https
+  hostnames:
+    - {{ . }}
+  rules:
+    - backendRefs:
+        - name: sealed-secrets-web
+          port: 80
+{{- end }}

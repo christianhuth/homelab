@@ -1,0 +1,14 @@
+---
+cert-manager:
+  crds:
+    enabled: true
+
+# Let's Encrypt, with DNS-01 at Cloudflare: one ClusterIssuer for the real CA
+# (letsencrypt) and one for its staging CA (letsencrypt-staging), to try
+# without running into the real one's rate limits
+acme:
+  email: root@lab.christianhuth.dev
+
+# Cloudflare's API token, sealed for this cluster, namespace cert-manager and
+# the Secret cloudflare-api-token. Without it the issuers can't answer DNS-01.
+cloudflareApiToken: ""

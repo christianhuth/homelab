@@ -1,0 +1,13 @@
+---
+gateway-helm: {}
+
+# One Gateway per cluster that every app's HTTPRoute attaches to: HTTPS for
+# *.<domain> with a wildcard certificate from cert-manager, HTTP on port 80.
+# Its address comes from a Service of type LoadBalancer, so it only gets one
+# once the cluster hands out LoadBalancer IPs.
+gateway:
+  name: shared
+  # The cluster's subdomain, e.g. pep.lab.christianhuth.dev
+  domain: ""
+  # ClusterIssuer of the wildcard certificate (apps/baseline/cert-manager)
+  issuer: letsencrypt

@@ -1,0 +1,18 @@
+---
+sealed-secrets-web:
+  # The controller of apps/baseline/sealed-secrets/sealed-secrets, whose
+  # public certificate it seals with
+  sealedSecrets:
+    namespace: sealed-secrets
+    serviceName: sealed-secrets
+  # Sealing only: it can't read the cluster's Secrets (no RBAC for them), so
+  # the page never shows a secret's value
+  disableLoadSecrets: true
+
+# Its HTTPRoute on the cluster's shared Gateway
+# (apps/baseline/envoy-gateway-system/envoy-gateway); none without a hostname
+route:
+  hostname: ""
+  gateway:
+    name: shared
+    namespace: envoy-gateway-system

@@ -1,0 +1,21 @@
+{{- /*
+Cloudflare's API token for the issuers, sealed for this cluster
+(cloudflareApiToken from the cluster's values). The Sealed Secrets controller
+turns it into the Secret cloudflare-api-token.
+*/ -}}
+{{- with .Values.cloudflareApiToken }}
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: cloudflare-api-token
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  encryptedData:
+    api-token: {{ . }}
+  template:
+    metadata:
+      name: cloudflare-api-token
+      namespace: {{ $.Release.Namespace }}
+{{- end }}

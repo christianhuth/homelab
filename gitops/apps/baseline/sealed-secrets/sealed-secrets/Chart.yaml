@@ -1,9 +1,6 @@
-# Sealed Secrets on every cluster: upstream chart plus the homelab's values
-# (values.yaml). Never published, so the version stays.
+---
 apiVersion: v2
 name: sealed-secrets
-description: Sealed Secrets' upstream chart with the homelab's values
-type: application
 version: 0.0.0
 dependencies:
   - name: sealed-secrets
