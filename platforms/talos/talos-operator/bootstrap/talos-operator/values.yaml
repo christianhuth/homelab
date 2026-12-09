@@ -1,4 +1,4 @@
-# Values for talos-operator's chart (the dependency in Chart.yaml)
+---
 talos-operator:
   image:
     # The chart's default is "latest", not its own version: raise this
