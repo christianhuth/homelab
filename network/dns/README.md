@@ -36,6 +36,12 @@
   wildcard below it, so a new service needs neither a new record nor a new
   certificate. The wildcard only covers that device's names, not the rest of
   the lab.
+- **Services in a Kubernetes cluster go below the cluster's name**, e.g.
+  `argocd.pep.lab.christianhuth.dev`. The cluster's own external-dns writes
+  those records, only in its subdomain, and marks them with the cluster's
+  name; the cluster's shared Gateway has a wildcard certificate for it
+  ([../../gitops](../../gitops/README.md#baseline)). Ansible's `dns.yml`
+  leaves every name below a cluster (inventory group `clusters`) alone.
 - **Resolver for the whole home network: AdGuard Home on the Raspberry Pi
   PiG, `192.168.0.53`** (later `192.168.20.53` in VLAN 20). busquets hands it
   out through DHCP, and xavi and kroos use it too (see

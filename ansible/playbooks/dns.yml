@@ -6,8 +6,10 @@
 # devices share gets one record per device.
 #
 # A records under lab that match no device's name and address get removed.
-# The rest of the zone, and any TXT record (such as Let's Encrypt's
-# challenges), stays untouched.
+# The rest of the zone, any TXT record (such as Let's Encrypt's challenges),
+# and every name below a Kubernetes cluster's own (group clusters, e.g.
+# argocd.pep.lab.christianhuth.dev) stay untouched: those belong to the
+# cluster's external-dns (gitops/apps/baseline/external-dns).
 #
 # See what would change first:  ansible-playbook ansible/playbooks/dns.yml --check
 - name: DNS records at Cloudflare
@@ -22,6 +24,10 @@
       {{ dns_pairs | map('last') | map('regex_replace', '$', '.' ~ lab_domain)
          | zip(dns_pairs | map('first') | map(attribute='ansible_host')) | list }}
     dns_record_keys: "{{ dns_records | map('join', ' ') | list }}"
+    # Names below a cluster's own, e.g. ...\.(pep|l8s-01)\.lab\.christianhuth\.dev$
+    dns_cluster_subdomains: >-
+      {{ ('.' | regex_escape) ~ '(' ~ (groups['clusters'] | default([]) | map('regex_escape') | join('|')) ~ ')'
+         ~ (('.' ~ lab_domain) | regex_escape) ~ '$' }}
   tasks:
     - name: Create the records that are missing
       community.general.cloudflare_dns:
@@ -67,7 +73,8 @@
         state: absent
       loop: >-
         {{ a_records.json.result
-           | selectattr('name', 'search', ('.' ~ lab_domain) | regex_escape ~ '$') | list }}
+           | selectattr('name', 'search', ('.' ~ lab_domain) | regex_escape ~ '$')
+           | rejectattr('name', 'search', dns_cluster_subdomains) | list }}
       loop_control:
         label: "{{ item.name }} -> {{ item.content }}"
       when: (item.name ~ ' ' ~ item.content) not in dns_record_keys
