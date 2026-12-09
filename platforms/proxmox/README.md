@@ -7,16 +7,16 @@ everything is set up from this repo, and a reinstall is repeatable.
 
 ## Decisions
 
-| What          | Decision                                                                      |
-| ------------- | ----------------------------------------------------------------------------- |
-| Version       | Proxmox VE 9.x                                                                |
-| Hostnames     | `m5-01.lab.christianhuth.dev`, `m5-02...`, `m5-03...`                         |
-| Cluster name  | `lab`                                                                         |
-| Boot disk     | the 1 TB NVMe, ZFS on a single disk. The installer leaves the 2 TB NVMe alone |
-| NIC names     | pinned by the installer: `nic0`, `nic1`                                       |
+| What          | Decision                                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Version       | Proxmox VE 9.x                                                                                                   |
+| Hostnames     | `m5-01.lab.christianhuth.dev`, `m5-02...`, `m5-03...`                                                            |
+| Cluster name  | `lab`                                                                                                            |
+| Boot disk     | the 1 TB NVMe, ZFS on a single disk. The installer leaves the 2 TB NVMe alone                                    |
+| NIC names     | pinned by the installer: `nic0`, `nic1`                                                                          |
 | Installation  | Proxmox's automated installer: one answer file per node, built into an ISO and mounted through the node's JetKVM |
-| Configuration | Ansible: hosts, cluster, Ceph, certificates and the DNS records at Cloudflare |
-| Web UI        | port 443 as well as 8006: an nftables rule redirects 443 to pveproxy, whose port can't be changed |
+| Configuration | Ansible: hosts, cluster, Ceph, certificates and the DNS records at Cloudflare                                    |
+| Web UI        | port 443 as well as 8006: an nftables rule redirects 443 to pveproxy, whose port can't be changed                |
 
 ### Network
 
