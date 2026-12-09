@@ -20,15 +20,22 @@ spec:
   generators:
     - matrix:
         generators:
-          - clusters: {}
+          - clusters:
+              values:
+                clusterName: '{{ .name }}'
           - git:
               repoURL: https://github.com/christianhuth/homelab.git
               revision: main
               directories:
                 - path: gitops/apps/baseline/*/*
+              # gitops/apps/baseline/<namespace>/<app>
+              values:
+                appName: '{{ .path.basename }}'
+                appNamespace: '{{ index .path.segments 3 }}'
+                appPath: '{{ .path.path }}'
   template:
     metadata:
-      name: '{{.path.basename}}-{{.name}}'
+      name: '{{ .values.appName }}-{{ .values.clusterName }}'
       labels:
         app.k8s.christianhuth.dev/group: baseline
     spec:
@@ -36,15 +43,15 @@ spec:
       source:
         repoURL: https://github.com/christianhuth/homelab.git
         targetRevision: main
-        path: '{{.path.path}}'
+        path: '{{ .values.appPath }}'
         helm:
-          releaseName: '{{.path.basename}}'
+          releaseName: '{{ .values.appName }}'
           valueFiles:
-            - '../../../../clusters/{{.name}}/values/{{index .path.segments 3}}/{{.path.basename}}.yaml'
+            - '../../../../clusters/{{ .values.clusterName }}/values/{{ .values.appNamespace }}/{{ .values.appName }}.yaml'
           ignoreMissingValueFiles: true
       destination:
-        name: '{{.name}}'
-        namespace: '{{index .path.segments 3}}'
+        name: '{{ .values.clusterName }}'
+        namespace: '{{ .values.appNamespace }}'
       syncPolicy:
         automated:
           prune: true
@@ -52,3 +59,11 @@ spec:
         syncOptions:
           - CreateNamespace=true
           - ServerSideApply=true
+        # A failed sync is tried again, e.g. while another Application's
+        # CRDs (cert-manager's, the Gateway API's) aren't there yet
+        retry:
+          limit: 10
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 5m

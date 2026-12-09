@@ -7,24 +7,29 @@ spoke). Talos itself, below Kubernetes, stays with talos-operator
 
 | Folder | What |
 | --- | --- |
-| [bootstrap/](bootstrap/) | Per cluster, what has to be in place before Argo CD can manage it, applied by hand. `pep/`: `install.sh` (Argo CD and `argocd-bootstrap`), `root.yaml`, the sealing key backup. `backup-sealing-key.sh` for any cluster |
-| [projects/](projects/) | AppProjects, split by blast radius |
-| [clusters/](clusters/) | `<cluster>.yaml`: the cluster's entry in Argo CD, with its labels. `<cluster>/values/`: its own values for apps |
-| [appsets/](appsets/) | ApplicationSets: which apps go to which clusters, by label |
+| [bootstrap/](bootstrap/) | Per cluster, what has to be in place before Argo CD can manage it, applied by hand. `pep/`: `install.sh` (Argo CD and its configuration), the sealing key backup. For any cluster: `backup-sealing-key.sh`, `seal-cloudflare-token.sh` |
 | [apps/](apps/) | `<group>/<namespace>/<app>/`: one wrapper chart per app, the upstream chart as a dependency plus our values. `baseline/` on every cluster, `hub/` on the hub, later `scenarios/<name>/{hub,spoke}` |
+| [apps/hub/argocd/argocd-configuration](apps/hub/argocd/argocd-configuration/) | Argo CD's configuration, a hub app like any other: `files/projects/` (AppProjects), `files/clusters/` (the clusters Argo CD deploys to, with their labels), `files/appsets/` (ApplicationSets) |
+| [clusters/](clusters/) | `<cluster>/values/`: a cluster's own values for apps |
 
 ## How it fits together
 
-- **`argocd-bootstrap`** (in [bootstrap/pep/root.yaml](bootstrap/pep/root.yaml))
-  syncs the top level of `projects/`, `clusters/` and `appsets/` from Git,
-  projects and clusters first (sync waves). Subfolders, like
-  `clusters/<cluster>/values`, are left out. It is applied by `install.sh`,
-  not from Git: after a change to `root.yaml`, run `install.sh` again.
+- **`pep`, not `in-cluster`:** [files/clusters/pep.yaml](apps/hub/argocd/argocd-configuration/files/clusters/pep.yaml),
+  a cluster Secret for `https://kubernetes.default.svc`, replaces Argo CD's
+  built-in entry for its own cluster. Every destination, in projects and
+  Applications, names the cluster (`pep`, later `l8s-01`), never a server.
+- **Argo CD's configuration** is the hub app `argocd-configuration`: its
+  chart passes the manifests in `files/` through unrendered (the
+  ApplicationSets' templates use the same `{{ }}` as Helm), projects and
+  clusters first (sync waves). `install.sh` applies it once; from then on
+  the Application `argocd-configuration-pep` keeps it on Git, as
+  `argocd-pep` does with Argo CD itself.
 - **The ApplicationSets** make one Application per app and matching cluster:
-  - [baseline](appsets/baseline.yaml): every app in `apps/baseline/`, on
-    every cluster
-  - [hub](appsets/hub.yaml): every app in `apps/hub/`, on clusters with the
-    role `hub`
+  - [baseline](apps/hub/argocd/argocd-configuration/files/appsets/baseline.yaml): every app in
+    `apps/baseline/`, on every cluster
+  - [hub](apps/hub/argocd/argocd-configuration/files/appsets/hub.yaml): every app in `apps/hub/`, on
+    clusters with the role `hub`, `argocd` and `argocd-configuration`
+    included
 
   An app in `apps/<group>/<namespace>/<app>/` becomes the Application
   `<app>-<cluster>`, the Helm release `<app>` in the namespace `<namespace>`.
@@ -35,12 +40,46 @@ spoke). Talos itself, below Kubernetes, stays with talos-operator
 
 | Project | Where | Cluster-wide resources | For |
 | --- | --- | --- | --- |
-| `argocd-bootstrap` | `pep`, namespace `argocd` | none | the Application `argocd-bootstrap` only |
-| `hub` | `pep` | all | Argo CD, talos-operator, later Cluster API |
-| `baseline` | every cluster | all | Sealed Secrets, later cert-manager, monitoring, ingress |
+| `hub` | `pep` | all | Argo CD and its configuration, talos-operator, later Cluster API |
+| `baseline` | every cluster | all | Sealed Secrets (+ Web), cert-manager, external-dns, Envoy Gateway, later monitoring |
 | `spoke-platform` | `l8s-*` | all | the spoke side of the scenarios |
 | `workloads` | `l8s-*` | `Namespace` only | test apps |
 | `default` | nowhere | none | emptied: an Application without a project fails |
+
+## Baseline
+
+What every cluster gets, from [apps/baseline](apps/baseline/):
+
+| App | Namespace | What |
+| --- | --- | --- |
+| `sealed-secrets` | `sealed-secrets` | Opens the SealedSecrets in Git; one fixed sealing key per cluster |
+| `sealed-secrets-web` | `sealed-secrets` | A page to seal a Secret for the cluster, at `https://sealed-secrets.<cluster>.lab.christianhuth.dev`; it can't read the cluster's Secrets |
+| `cert-manager` | `cert-manager` | Certificates from Let's Encrypt, DNS-01 at Cloudflare: ClusterIssuers `letsencrypt` and `letsencrypt-staging` |
+| `external-dns` | `external-dns` | A records at Cloudflare for Services of type LoadBalancer and HTTPRoutes, only in the cluster's subdomain |
+| `envoy-gateway` | `envoy-gateway-system` | Envoy Gateway and the Gateway API's CRDs, plus the cluster's shared Gateway |
+
+- **Names:** every cluster has its own subdomain, `<cluster>.lab.christianhuth.dev`;
+  its apps are `<app>.<cluster>.lab.christianhuth.dev`. Only that cluster's
+  external-dns writes there, marking its records with the cluster's name.
+  Ansible's `dns.yml`, which removes A records under `lab` that belong to no
+  device, leaves every name below a cluster of its group `clusters` alone.
+- **The shared Gateway** (`shared` in `envoy-gateway-system`) listens on HTTP
+  and HTTPS for `*.<cluster>.lab.christianhuth.dev`, with a wildcard
+  certificate from cert-manager. An app only brings an HTTPRoute with its
+  hostname (`sectionName: https`); external-dns publishes it, pointing at
+  the Gateway's address.
+- **The Gateway's address** comes from a Service of type LoadBalancer. Until
+  the cluster hands out LoadBalancer IPs (with the CNI, step 2 in
+  [../platforms/talos](../platforms/talos/README.md#order)), it has none:
+  the routes work inside the cluster, nothing is published, apps are reached
+  with `kubectl port-forward`.
+- **Cloudflare's API token** is the one Ansible uses, for the zone
+  `christianhuth.dev`, which exists for the lab only
+  ([../network/dns](../network/dns/README.md)). `bootstrap/seal-cloudflare-token.sh`
+  seals it per cluster into its values for cert-manager and external-dns.
+- **A cluster's values** for these apps: `gateway.domain` (Envoy Gateway),
+  `external-dns.domainFilters` and `external-dns.txtOwnerId` (external-dns),
+  `route.hostname` (Sealed Secrets Web), `cloudflareApiToken`.
 
 ## Labels
 
@@ -48,13 +87,12 @@ One subdomain of `k8s.christianhuth.dev` per subject:
 
 | On | Label | Values |
 | --- | --- | --- |
-| A cluster's entry (`clusters/<cluster>.yaml`) | `cluster.k8s.christianhuth.dev/role` | `hub`, `spoke` |
+| A cluster's entry (`files/clusters/<cluster>.yaml` in argocd-configuration) | `cluster.k8s.christianhuth.dev/role` | `hub`, `spoke` |
 | A cluster's entry | `scenario.k8s.christianhuth.dev/<scenario>` | `"true"`, `"false"`, e.g. `scenario.k8s.christianhuth.dev/talos` |
 | Generated Applications | `app.k8s.christianhuth.dev/group` | `baseline`, `hub`, later `scenario` |
 | Generated Applications of a scenario | `scenario.k8s.christianhuth.dev/name` | e.g. `talos` |
 
-Switching a scenario on or off for a cluster is one line in its
-`clusters/<cluster>.yaml`. The cluster's name needs no label: the
+Switching a scenario on or off for a cluster is one line in its entry. The cluster's name needs no label: the
 ApplicationSets get it from Argo CD.
 
 ## Decisions
@@ -67,15 +105,19 @@ ApplicationSets get it from Argo CD.
   finalizer, so switching one off uninstalls it: delete its Cluster API
   clusters first, then switch it off.
 - **Order between Applications:** sync waves only order resources within one
-  Application, so `argocd-bootstrap` orders projects before ApplicationSets.
-  Between the Applications an ApplicationSet makes there is no order; one
-  that needs another's CRDs syncs again until they are there.
-- **Argo CD manages itself:** `install.sh` renders its chart in
-  [apps/hub/argocd/argocd](apps/hub/argocd/argocd/) with `helm template` and
-  applies it server-side under Argo CD's own field manager, exactly as the
-  Application `argocd-pep` does afterwards. So Argo CD takes the objects over
-  without a conflict, and no Helm release is left behind. A change to Argo
-  CD is a change in that folder, not a command.
+  Application, so `argocd-configuration` orders projects and clusters before
+  ApplicationSets, and an app's own custom resources (ClusterIssuers, the Gateway) come after
+  its controller. Between the Applications an ApplicationSet makes there is
+  no order: one that needs another's CRDs (the Gateway's certificate needs
+  cert-manager) fails at first and is tried again (`retry`, up to 10 times
+  over about half an hour) until they are there.
+- **Argo CD manages itself and its configuration:** `install.sh` renders
+  [apps/hub/argocd/argocd](apps/hub/argocd/argocd/) and
+  `argocd-configuration` with `helm template` and applies them server-side
+  under Argo CD's own field manager, exactly as the Applications
+  `argocd-pep` and `argocd-configuration-pep` do afterwards. So they take
+  the objects over without a conflict, and no Helm release is left behind.
+  A change to either is a change in its folder, not a command.
 - **Secrets: Sealed Secrets**, one controller and sealing key per cluster.
   The key never changes (`keyrenewperiod: "0"`), so one backup per cluster
   suffices; `install.sh` puts `pep`'s back before the controller starts.
@@ -84,20 +126,25 @@ ApplicationSets get it from Argo CD.
 
 ## Starting on pep
 
-Once, and again after `pep` was rebuilt or `root.yaml` changed. Argo CD reads
+Once, and again after `pep` was rebuilt. Argo CD reads
 the repo without credentials (it is public), so this folder has to be pushed
 first. From the repo, in the dev shell:
 
 ```bash
-gitops/bootstrap/pep/install.sh            # Argo CD on pep, then argocd-bootstrap
+gitops/bootstrap/pep/install.sh            # Argo CD, then argocd-configuration
 kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n argocd get applications --watch
 ```
 
-Expected: `argocd-bootstrap`, then `argocd-pep` and `sealed-secrets-pep`, all
-`Synced` and `Healthy`. Then, once per cluster, and committed right away:
+Expected: `argocd-pep`, `argocd-configuration-pep`, `sealed-secrets-pep`,
+`sealed-secrets-web-pep`, `cert-manager-pep`, `external-dns-pep` and
+`envoy-gateway-pep`, all `Synced` and `Healthy` except: external-dns and the
+issuers wait for the Cloudflare token, the Gateway's certificate for that
+too, and the Gateway for an address. Then, once per cluster, and committed
+right away:
 
 ```bash
-gitops/bootstrap/backup-sealing-key.sh   # gitops/bootstrap/pep/sealing-key.sops.yaml
+gitops/bootstrap/backup-sealing-key.sh     # gitops/bootstrap/pep/sealing-key.sops.yaml
+gitops/bootstrap/seal-cloudflare-token.sh  # cloudflareApiToken in gitops/clusters/pep/values/
 ```
 
 The web UI, until it gets an ingress and single sign-on:
@@ -129,4 +176,4 @@ kubectl create secret generic <name> -n <namespace> --from-literal=<key>=<value>
 - Spokes: their bootstrap in `bootstrap/<cluster>/` (e.g. the ServiceAccount
   and ClusterRoleBinding the hub's Argo CD logs in with), and registering
   Cluster API's clusters in Argo CD with their labels.
-- Open: the structure of `clusters/`; the contents of the scenarios.
+- Open: the contents of the scenarios.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Puts Argo CD on pep and hands it the repo: once, and again after pep was
-# rebuilt or root.yaml changed. From then on Argo CD manages everything,
-# itself included. See ../../README.md.
+# rebuilt. From then on Argo CD manages everything, itself and its own
+# configuration included. See ../../README.md.
 #
 #   ./install.sh               with ~/.kube/configs/homelab/pep.yaml
 #   ./install.sh <kubeconfig>  with another kubeconfig for pep
@@ -14,6 +14,19 @@ gitops=../..
 
 k() { kubectl --kubeconfig "$kubeconfig" "$@"; }
 
+# A hub app's chart, rendered and applied the way Argo CD itself does it later
+# (helm template, server-side apply, its field manager), so the Application
+# the ApplicationSet hub makes for it takes the objects over without a
+# conflict, and no Helm release is left behind.
+apply_hub_app() {
+    local chart=$gitops/apps/hub/argocd/$1
+    helm dependency update "$chart"
+    helm template "$1" "$chart" \
+        --namespace argocd --include-crds \
+        --kube-version "$(k version -o json | jq -r .serverVersion.gitVersion)" \
+        | k apply --server-side --field-manager argocd-controller -n argocd -f -
+}
+
 # Sealed Secrets' sealing key from its backup, before Argo CD starts the
 # controller: the controller then keeps it instead of making a new one, so the
 # SealedSecrets in Git stay readable. Skipped before the first backup.
@@ -22,17 +35,13 @@ if [[ -f sealing-key.sops.yaml ]]; then
     sops decrypt sealing-key.sops.yaml | k apply --server-side -f -
 fi
 
-# Argo CD from its chart in apps/hub/argocd/argocd, rendered and applied the
-# way Argo CD itself does it later (helm template, server-side apply, its
-# field manager), so it takes the objects over without a conflict and no Helm
-# release is left behind.
-helm dependency update "$gitops/apps/hub/argocd/argocd"
+# Argo CD itself
 k create namespace argocd --dry-run=client -o yaml | k apply --server-side -f -
-helm template argocd "$gitops/apps/hub/argocd/argocd" \
-    --namespace argocd --include-crds \
-    --kube-version "$(k version -o json | jq -r .serverVersion.gitVersion)" \
-    | k apply --server-side --field-manager argocd-controller -n argocd -f -
+apply_hub_app argocd
 k -n argocd rollout status deployment --timeout 5m
 k -n argocd rollout status statefulset --timeout 5m
 
-k apply --server-side -f root.yaml
+# Its configuration: the projects, pep as its own cluster (instead of
+# "in-cluster"), the ApplicationSets. The ApplicationSet hub then makes
+# argocd-pep and argocd-configuration-pep, which keep both on Git.
+apply_hub_app argocd-configuration

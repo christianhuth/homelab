@@ -1,6 +1,4 @@
-# Values for Argo CD's chart (the dependency in Chart.yaml). The same values
-# for the first install (../../../../bootstrap/pep/install.sh) and for Argo CD
-# managing itself, so the two never fight.
+---
 argo-cd:
   configs:
     params:

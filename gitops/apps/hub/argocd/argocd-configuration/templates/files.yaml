@@ -1,0 +1,12 @@
+{{- /*
+Argo CD's own configuration on the hub, as plain manifests in files/:
+projects/ (AppProjects), clusters/ (the clusters Argo CD deploys to) and
+appsets/ (ApplicationSets). Passed through as they are, not rendered: the
+ApplicationSets' templates use the same {{ }} as Helm. Their order comes from
+sync waves: projects, then clusters, then ApplicationSets.
+*/ -}}
+{{- range $path, $_ := .Files.Glob "files/*/*.yaml" }}
+---
+# Source: {{ $path }}
+{{ $.Files.Get $path | trimPrefix "---\n" }}
+{{- end }}
