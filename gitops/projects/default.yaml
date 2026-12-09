@@ -1,0 +1,13 @@
+# Argo CD's built-in project, emptied: an Application that names no project,
+# or the wrong one, can't deploy anywhere and fails loudly.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  sourceRepos: []
+  destinations: []
+  clusterResourceWhitelist: []

@@ -1,0 +1,9 @@
+# Values for Sealed Secrets' chart (the dependency in Chart.yaml). The
+# controller is called sealed-secrets and runs in the namespace sealed-secrets
+# (release and namespace come from the ApplicationSet); kubeseal finds it
+# through SEALED_SECRETS_CONTROLLER_NAME and _NAMESPACE from the dev shell.
+sealed-secrets:
+  # One sealing key per cluster that never changes, instead of a new one every
+  # 30 days: one backup of it (gitops/bootstrap/backup-sealing-key.sh) is then
+  # enough to rebuild the cluster without resealing every secret in Git.
+  keyrenewperiod: "0"

@@ -1,0 +1,12 @@
+# Argo CD on the hub: upstream chart plus the homelab's values (values.yaml).
+# Installed once by ../../../../bootstrap/pep/install.sh, then managed by Argo CD
+# itself through the ApplicationSet hub. Never published, so the version stays.
+apiVersion: v2
+name: argocd
+description: Argo CD's upstream chart with the homelab's values
+type: application
+version: 0.0.0
+dependencies:
+  - name: argo-cd
+    repository: https://argoproj.github.io/argo-helm
+    version: 10.20.6

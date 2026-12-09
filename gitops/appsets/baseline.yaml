@@ -1,0 +1,54 @@
+# One Application per app in gitops/apps/baseline/<namespace>/<app>, on every
+# cluster Argo CD knows. Same conventions as hub.yaml: named <app>-<cluster>,
+# Helm release <app>, in <namespace>; a cluster's own values from
+# gitops/clusters/<cluster>/values/<namespace>/<app>.yaml if that file
+# exists. An app name may appear only once in apps/baseline.
+#
+# No resources-finalizer either: deleting Sealed Secrets' Application with it
+# would delete its CRD, and with that every SealedSecret and the Secrets made
+# from them.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: baseline
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - matrix:
+        generators:
+          - clusters: {}
+          - git:
+              repoURL: https://github.com/christianhuth/homelab.git
+              revision: main
+              directories:
+                - path: gitops/apps/baseline/*/*
+  template:
+    metadata:
+      name: '{{.path.basename}}-{{.name}}'
+      labels:
+        app.k8s.christianhuth.dev/group: baseline
+    spec:
+      project: baseline
+      source:
+        repoURL: https://github.com/christianhuth/homelab.git
+        targetRevision: main
+        path: '{{.path.path}}'
+        helm:
+          releaseName: '{{.path.basename}}'
+          valueFiles:
+            - '../../../../clusters/{{.name}}/values/{{index .path.segments 3}}/{{.path.basename}}.yaml'
+          ignoreMissingValueFiles: true
+      destination:
+        name: '{{.name}}'
+        namespace: '{{index .path.segments 3}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true

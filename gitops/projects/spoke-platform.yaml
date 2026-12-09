@@ -1,0 +1,18 @@
+# The spoke side of the scenarios on the spokes (l8s-*): KubeVirt, operators
+# and agents a scenario needs on its workload clusters.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: spoke-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  description: The spokes (l8s-*), all resources
+  sourceRepos: ['*']
+  destinations:
+    - name: 'l8s-*'
+      namespace: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'

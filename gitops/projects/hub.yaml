@@ -1,0 +1,18 @@
+# Everything that only runs on the hub, pep: Argo CD itself, talos-operator,
+# later Cluster API's core and providers. Anything goes there, nowhere else.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: hub
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  description: The hub (pep) only, all resources
+  sourceRepos: ['*']
+  destinations:
+    - name: pep
+      namespace: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'

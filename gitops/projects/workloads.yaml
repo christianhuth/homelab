@@ -1,0 +1,18 @@
+# Test apps on the spokes (l8s-*): namespaced resources only, plus the
+# Namespace itself for CreateNamespace=true.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: workloads
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  description: The spokes (l8s-*), namespaced resources only
+  sourceRepos: ['*']
+  destinations:
+    - name: 'l8s-*'
+      namespace: '*'
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace

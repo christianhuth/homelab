@@ -1,0 +1,45 @@
+# The root of everything Argo CD deploys: the projects, the clusters and the
+# ApplicationSets, each folder's top level only (folders below, such as
+# clusters/<cluster>/values, are left out), projects and clusters first (sync
+# waves). Applied by install.sh only, not from Git: run install.sh again after
+# a change here.
+#
+# Its own project only reaches Argo CD's namespace on pep: projects, cluster
+# Secrets and ApplicationSets live there, nothing else.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: argocd-bootstrap
+  namespace: argocd
+spec:
+  description: The Application argocd-bootstrap only
+  sourceRepos:
+    - https://github.com/christianhuth/homelab.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd-bootstrap
+  namespace: argocd
+spec:
+  project: argocd-bootstrap
+  sources:
+    - repoURL: https://github.com/christianhuth/homelab.git
+      targetRevision: main
+      path: gitops/projects
+    - repoURL: https://github.com/christianhuth/homelab.git
+      targetRevision: main
+      path: gitops/clusters
+    - repoURL: https://github.com/christianhuth/homelab.git
+      targetRevision: main
+      path: gitops/appsets
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

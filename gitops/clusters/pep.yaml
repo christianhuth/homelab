@@ -1,0 +1,20 @@
+# pep in Argo CD: the cluster Argo CD runs in, so no credentials. Replaces the
+# built-in "in-cluster" entry, which has no labels for the ApplicationSets to
+# select on. The labels say what pep does; a scenario is switched on or off
+# here, one line. Label conventions: ../README.md#labels.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pep
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+    cluster.k8s.christianhuth.dev/role: hub
+    scenario.k8s.christianhuth.dev/talos: "false"
+    scenario.k8s.christianhuth.dev/opennebula: "false"
+    scenario.k8s.christianhuth.dev/kubevirt: "false"
+stringData:
+  name: pep
+  server: https://kubernetes.default.svc

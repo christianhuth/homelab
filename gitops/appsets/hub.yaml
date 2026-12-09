@@ -1,0 +1,58 @@
+# One Application per app in gitops/apps/hub/<namespace>/<app>, on every
+# cluster with the role hub (pep): named <app>-<cluster>, Helm release <app>,
+# in <namespace>. A cluster's own values come from
+# gitops/clusters/<cluster>/values/<namespace>/<app>.yaml if that file exists.
+# An app name may appear only once in apps/hub.
+#
+# No resources-finalizer: removing an app's folder (or this ApplicationSet)
+# deletes the Application but leaves what it installed. Argo CD, talos-operator
+# and Cluster API's core shouldn't vanish because of a mistake in Git; they go
+# away by hand.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: hub
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  cluster.k8s.christianhuth.dev/role: hub
+          - git:
+              repoURL: https://github.com/christianhuth/homelab.git
+              revision: main
+              directories:
+                - path: gitops/apps/hub/*/*
+  template:
+    metadata:
+      name: '{{.path.basename}}-{{.name}}'
+      labels:
+        app.k8s.christianhuth.dev/group: hub
+    spec:
+      project: hub
+      source:
+        repoURL: https://github.com/christianhuth/homelab.git
+        targetRevision: main
+        path: '{{.path.path}}'
+        helm:
+          releaseName: '{{.path.basename}}'
+          valueFiles:
+            - '../../../../clusters/{{.name}}/values/{{index .path.segments 3}}/{{.path.basename}}.yaml'
+          ignoreMissingValueFiles: true
+      destination:
+        name: '{{.name}}'
+        namespace: '{{index .path.segments 3}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true

@@ -1,0 +1,16 @@
+# Values for Argo CD's chart (the dependency in Chart.yaml). The same values
+# for the first install (../../../../bootstrap/pep/install.sh) and for Argo CD
+# managing itself, so the two never fight.
+argo-cd:
+  configs:
+    params:
+      # Diff against what the API server would make of a manifest (defaults,
+      # fields other controllers own) instead of the raw manifest
+      controller.diff.server.side: "true"
+  # No single sign-on yet: the admin user, its first password in the Secret
+  # argocd-initial-admin-secret
+  dex:
+    enabled: false
+  # Nothing to notify about yet
+  notifications:
+    enabled: false
