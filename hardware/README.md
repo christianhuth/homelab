@@ -100,6 +100,9 @@ leaves the rack.
 - Intel Celeron J4125, 4 GB RAM (+1 slot)
 - 4 bays, 2x M.2 NVMe
 - 2x 1 GbE
+- Disks: 4x 8 TB Seagate IronWolf Pro (ST8000NE001), in all four bays
+- One storage pool over all four disks in RAID 5 (one disk may fail), one
+  Btrfs volume on it: about 24 TB usable
 
 ### LogiLink PDU9C03
 
