@@ -156,6 +156,23 @@ kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n argocd port-forward svc
 # https://localhost:8080, user admin
 ```
 
+## Pull requests
+
+Every pull request that changes `gitops/` gets a comment with what it would
+change on the clusters
+([../.github/workflows/argocd-diff-preview.yaml](../.github/workflows/argocd-diff-preview.yaml)):
+[argocd-diff-preview](https://github.com/dag-andersen/argocd-diff-preview)
+starts a throwaway kind cluster with Argo CD (same chart version as on the
+hub), lets the ApplicationSets of `main` and of the pull request generate
+their Applications, renders them and compares. The ApplicationSets select
+their clusters by label, so the cluster entries from
+`argocd-configuration/files/clusters/` go into its cluster as they are.
+
+That works as long as they are plain Secrets without credentials, like
+`pep`'s. A spoke's entry will hold its credentials and be a SealedSecret,
+which the throwaway cluster can't open: it then needs a stand-in without
+credentials for the diff.
+
 ## Sealing a secret
 
 `kubeseal` finds the controller through `SEALED_SECRETS_CONTROLLER_NAME` and

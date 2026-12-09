@@ -1,0 +1,72 @@
+---
+# For every pull request that changes gitops/: what it would change on the
+# clusters, as a comment on the pull request. argocd-diff-preview starts a
+# throwaway kind cluster with Argo CD, lets it render every Application of
+# main and of the pull request, and compares them. See gitops/README.md.
+name: Argo CD Diff Preview
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - gitops/**
+
+# A new push to the pull request replaces a diff still being made
+concurrency:
+  group: argocd-diff-preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  argocd-diff-preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: pull-request
+
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: main
+
+      # The ApplicationSets pick their clusters from Argo CD's cluster Secrets
+      # by label. The tool applies everything in secrets/ to its cluster, so
+      # it gets the pull request's: no credentials needed, they only render.
+      - name: Cluster Secrets for the ApplicationSets
+        run: |
+          mkdir secrets
+          cp pull-request/gitops/apps/hub/argocd/argocd-configuration/files/clusters/*.yaml secrets/
+
+      # The same Argo CD chart version as on the hub
+      - name: Argo CD chart version
+        id: argocd
+        run: echo "version=$(yq '.dependencies[0].version' pull-request/gitops/apps/hub/argocd/argocd/Chart.yaml)" >> "$GITHUB_OUTPUT"
+
+      - name: Generate diff
+        run: |
+          docker run \
+            --network=host \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v $(pwd)/main:/base-branch \
+            -v $(pwd)/pull-request:/target-branch \
+            -v $(pwd)/output:/output \
+            -v $(pwd)/secrets:/secrets \
+            -e TARGET_BRANCH=refs/pull/${{ github.event.number }}/merge \
+            -e REPO=${{ github.repository }} \
+            -e ARGOCD_CHART_VERSION=${{ steps.argocd.outputs.version }} \
+            -e FILE_REGEX='gitops/apps/hub/argocd/argocd-configuration/files/appsets/.*\.yaml' \
+            -e DIFF_IGNORE='app.kubernetes.io/version|helm.sh/chart' \
+            -e CLUSTER_NAME=argocd-diff-preview-${{ github.event.number }} \
+            dagandersen/argocd-diff-preview:v0.2.18
+
+      - name: Post diff as comment
+        run: |
+          gh pr comment ${{ github.event.number }} --repo ${{ github.repository }} --body-file output/diff.md --edit-last || \
+          gh pr comment ${{ github.event.number }} --repo ${{ github.repository }} --body-file output/diff.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
