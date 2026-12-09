@@ -24,7 +24,7 @@ metadata:
 spec:
   mode: metal
   version: v1.14.7
-  kubeVersion: v1.37.1
+  kubeVersion: v1.37.2
   # pep.lab.christianhuth.dev: an A record for Talos' VIP, 192.168.60.10
   # (ansible/inventory/hosts.yml, group clusters; playbooks/dns.yml)
   endpoint: https://pep.lab.christianhuth.dev:6443

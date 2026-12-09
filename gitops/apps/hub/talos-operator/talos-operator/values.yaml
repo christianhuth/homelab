@@ -1,8 +1,8 @@
 ---
 talos-operator:
   image:
-    # The chart's default is "latest", not its own version: raise this
-    # together with the dependency's version in Chart.yaml.
+    # The chart's default is "latest", not its own version
+    # TODO: raise this together with the dependency's version in Chart.yaml.
     tag: v0.8.0
     pullPolicy: IfNotPresent
   # One replica only: the chart doesn't turn on the operator's leader election
@@ -16,5 +16,7 @@ talos-operator:
   ui:
     enabled: true
     image:
-      tag: v0.8.0 # like image.tag above; the chart's default is "latest"
+      # like image.tag above; the chart's default is "latest"
+      # TODO: raise this together with the dependency's version in Chart.yaml.
+      tag: v0.8.0
       pullPolicy: IfNotPresent
