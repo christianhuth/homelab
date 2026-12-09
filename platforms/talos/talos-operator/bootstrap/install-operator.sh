@@ -12,9 +12,9 @@ set -euo pipefail
 kubeconfig=$(realpath "${1:-$(dirname "$0")/bootstrap.kubeconfig}")
 cd "$(dirname "$0")"
 
-# The upstream chart into talos-operator/charts/. "update", not "build": build
-# wants the chart repository added to Helm first. With the exact version in
-# Chart.yaml, update fetches just that and leaves Chart.lock as it is.
+# The upstream chart into talos-operator/charts/, at the exact version in
+# Chart.yaml. "update", not "build": build wants the chart repository added
+# to Helm first. Neither charts/ nor the Chart.lock it writes are in Git.
 helm dependency update talos-operator
 
 helm upgrade --install talos-operator talos-operator \

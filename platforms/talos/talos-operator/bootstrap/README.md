@@ -9,7 +9,7 @@ starts `pep`, and later moves into `pep` itself.
 | --- | --- |
 | [create-kind-cluster.sh](create-kind-cluster.sh) | Creates `talos-bootstrap` |
 | [install-operator.sh](install-operator.sh) | Installs or updates the operator from [talos-operator/](talos-operator/), into `talos-bootstrap` or another cluster |
-| [talos-operator/](talos-operator/) | The operator's chart: its upstream chart as a dependency (version pinned in `Chart.yaml` and `Chart.lock`), our values in `values.yaml` |
+| [talos-operator/](talos-operator/) | The operator's chart: its upstream chart as a dependency (version pinned in `Chart.yaml`), our values in `values.yaml` |
 | `bootstrap.kubeconfig` | Written by `create-kind-cluster.sh`: the kind cluster's kubeconfig (not in Git) |
 
 The kind cluster's kubeconfig goes to `bootstrap.kubeconfig` here, not into
