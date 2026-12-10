@@ -4,6 +4,8 @@ kube-prometheus-stack:
     route:
       main:
         enabled: true
+        annotations:
+          link.argocd.argoproj.io/external-link: https://alertmanager.pep.lab.christianhuth.dev
         hostnames:
           - alertmanager.pep.lab.christianhuth.dev
     alertmanagerSpec:
@@ -12,6 +14,8 @@ kube-prometheus-stack:
     route:
       main:
         enabled: true
+        annotations:
+          link.argocd.argoproj.io/external-link: https://prometheus.pep.lab.christianhuth.dev
         hostnames:
           - prometheus.pep.lab.christianhuth.dev
     prometheusSpec:
@@ -20,6 +24,8 @@ kube-prometheus-stack:
     route:
       main:
         enabled: true
+        annotations:
+          link.argocd.argoproj.io/external-link: https://grafana.pep.lab.christianhuth.dev
         hostnames:
           - grafana.pep.lab.christianhuth.dev
     grafana.ini:

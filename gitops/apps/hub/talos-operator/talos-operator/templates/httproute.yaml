@@ -10,6 +10,7 @@ metadata:
   namespace: {{ $.Release.Namespace }}
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    link.argocd.argoproj.io/external-link: https://{{ . }}
 spec:
   parentRefs:
     - name: {{ $.Values.route.gateway.name }}

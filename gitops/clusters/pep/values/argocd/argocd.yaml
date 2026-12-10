@@ -4,5 +4,7 @@ argo-cd:
     domain: argocd.pep.lab.christianhuth.dev
   server:
     httproute:
+      annotations:
+        link.argocd.argoproj.io/external-link: https://argocd.pep.lab.christianhuth.dev
       hostnames:
         - argocd.pep.lab.christianhuth.dev
