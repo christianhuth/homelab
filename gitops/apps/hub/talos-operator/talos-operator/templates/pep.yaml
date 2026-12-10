@@ -69,6 +69,15 @@ spec:
             etcd:
               advertisedSubnets:
                 - 192.168.60.0/24
+            # Metrics for Prometheus (kube-prometheus-stack): Talos binds both
+            # to 127.0.0.1 only. Their ports (10257, 10259) still need
+            # authorization for /metrics.
+            controllerManager:
+              extraArgs:
+                bind-address: 0.0.0.0
+            scheduler:
+              extraArgs:
+                bind-address: 0.0.0.0
             apiServer:
               # The API's certificate also for its name and the VIP itself
               certSANs:
