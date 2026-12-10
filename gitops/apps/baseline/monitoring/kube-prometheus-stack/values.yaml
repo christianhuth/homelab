@@ -1,5 +1,9 @@
 ---
 kube-prometheus-stack:
+  # Talos binds kube-proxy's metrics to 127.0.0.1 only, and kube-proxy goes
+  # once the CNI takes its place: no scraping, no KubeProxyDown alert
+  kubeProxy:
+    enabled: false
   # The UIs on the cluster's Gateway (apps/baseline/envoy-gateway-system),
   # HTTPS only. Off here: a cluster turns a route on together with its
   # hostname, and the URL the UI puts in its links (externalUrl, root_url).
