@@ -8,3 +8,10 @@ l2:
   # in the same flat network for now and must not answer for these addresses
   interfaces:
     - enp2s0
+
+metallb:
+  speaker:
+    # pep has only control plane nodes, which Talos labels
+    # node.kubernetes.io/exclude-from-external-load-balancers; without this,
+    # no speaker announces anything
+    ignoreExcludeLB: true
