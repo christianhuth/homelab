@@ -1,9 +1,11 @@
-# The spoke side of the scenarios on the spokes (l8s-*): KubeVirt, operators
-# and agents a scenario needs on its workload clusters.
+# Everything on the spokes (l8s-*): the spoke side of the scenarios (KubeVirt,
+# operators and agents a scenario needs on its workload clusters) and test
+# apps. Anything goes there; all Applications come from this repo's
+# ApplicationSets.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: spoke-platform
+  name: spokes
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "-2"

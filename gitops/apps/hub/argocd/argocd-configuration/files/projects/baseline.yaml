@@ -1,5 +1,5 @@
-# What every cluster gets: Sealed Secrets now, later cert-manager,
-# monitoring, ingress.
+# What every cluster gets (apps/baseline): Sealed Secrets, cert-manager,
+# external-dns, Envoy Gateway, MetalLB, monitoring.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:

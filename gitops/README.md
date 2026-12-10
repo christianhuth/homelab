@@ -43,8 +43,7 @@ Argo CD runs on `pep` as a hub app too
 | --- | --- | --- | --- |
 | `hub` | `pep` | all | Argo CD and its configuration, talos-operator, later Cluster API |
 | `baseline` | every cluster | all | Sealed Secrets (+ Web), cert-manager, external-dns, Envoy Gateway, MetalLB, monitoring |
-| `spoke-platform` | `l8s-*` | all | the spoke side of the scenarios |
-| `workloads` | `l8s-*` | `Namespace` only | test apps |
+| `spokes` | `l8s-*` | all | the spoke side of the scenarios, test apps |
 | `default` | nowhere | none | emptied: an Application without a project fails |
 
 ## Baseline
