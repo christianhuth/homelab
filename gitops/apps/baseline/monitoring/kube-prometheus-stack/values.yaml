@@ -1,1 +1,14 @@
 ---
+kube-prometheus-stack:
+  grafana:
+    # The admin from the Secret grafana-admin (templates/grafana-admin.yaml).
+    # Without one, the Grafana chart keeps the password of its own Secret
+    # through Helm's lookup, which finds nothing under Argo CD: a new password
+    # on every render, so a new one, and a restart, after every commit
+    admin:
+      existingSecret: grafana-admin
+
+# Grafana's admin password, sealed for this cluster, namespace monitoring and
+# the Secret grafana-admin (gitops/bootstrap/seal-grafana-password.sh). Until
+# then, Grafana waits for the Secret.
+grafanaAdminPassword: ""

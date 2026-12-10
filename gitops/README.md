@@ -8,7 +8,7 @@ Argo CD runs on `pep` as a hub app too
 
 | Folder | What |
 | --- | --- |
-| [bootstrap/](bootstrap/) | Per cluster, what has to be in place before Argo CD can manage it, applied by hand. `pep/`: `install.sh` (Argo CD and its configuration), `backups/` with what it restores first (Sealed Secrets' sealing key, talos-operator's state). For any cluster: `backup-sealing-key.sh`, `seal-cloudflare-token.sh` |
+| [bootstrap/](bootstrap/) | Per cluster, what has to be in place before Argo CD can manage it, applied by hand. `pep/`: `install.sh` (Argo CD and its configuration), `backups/` with what it restores first (Sealed Secrets' sealing key, talos-operator's state). For any cluster: `backup-sealing-key.sh`, `seal-cloudflare-token.sh`, `seal-grafana-password.sh` |
 | [apps/](apps/) | `<group>/<namespace>/<app>/`: one wrapper chart per app, the upstream chart as a dependency plus our values. `baseline/` on every cluster, `hub/` on the hub, later `scenarios/<name>/{hub,spoke}` |
 | [apps/hub/argocd/argocd-configuration](apps/hub/argocd/argocd-configuration/) | Argo CD's configuration, a hub app like any other: `files/projects/` (AppProjects), `files/clusters/` (the clusters Argo CD deploys to, with their labels), `files/appsets/` (ApplicationSets) |
 | [clusters/](clusters/) | `<cluster>/values/`: a cluster's own values for apps |
@@ -42,7 +42,7 @@ Argo CD runs on `pep` as a hub app too
 | Project | Where | Cluster-wide resources | For |
 | --- | --- | --- | --- |
 | `hub` | `pep` | all | Argo CD and its configuration, talos-operator, later Cluster API |
-| `baseline` | every cluster | all | Sealed Secrets (+ Web), cert-manager, external-dns, Envoy Gateway, later monitoring |
+| `baseline` | every cluster | all | Sealed Secrets (+ Web), cert-manager, external-dns, Envoy Gateway, MetalLB, monitoring |
 | `spoke-platform` | `l8s-*` | all | the spoke side of the scenarios |
 | `workloads` | `l8s-*` | `Namespace` only | test apps |
 | `default` | nowhere | none | emptied: an Application without a project fails |
@@ -59,6 +59,7 @@ What every cluster gets, from [apps/baseline](apps/baseline/):
 | `external-dns` | `external-dns` | A records at Cloudflare for Services of type LoadBalancer and HTTPRoutes, only in the cluster's subdomain |
 | `envoy-gateway` | `envoy-gateway-system` | Envoy Gateway and the Gateway API's CRDs, plus the cluster's shared Gateway |
 | `metallb` | `metallb-system` | Addresses for Services of type LoadBalancer (the Gateway's among them), announced by ARP (Layer 2) from one node at a time |
+| `kube-prometheus-stack` | `monitoring` | Prometheus, Alertmanager and Grafana, with node-exporter and kube-state-metrics; Grafana's admin password sealed per cluster (the Grafana chart's own would change on every render under Argo CD) |
 
 - **Names:** every cluster has its own subdomain, `<cluster>.lab.christianhuth.dev`;
   its apps are `<app>.<cluster>.lab.christianhuth.dev`. Only that cluster's
@@ -91,7 +92,11 @@ What every cluster gets, from [apps/baseline](apps/baseline/):
 - **A cluster's values** for these apps: `gateway.domain` (Envoy Gateway),
   `external-dns.domainFilters` and `external-dns.txtOwnerId` (external-dns),
   `route.hostname` (Sealed Secrets Web, talos-operator), `cloudflareApiToken`,
-  `l2.addresses` and `l2.interfaces` (MetalLB).
+  `l2.addresses` and `l2.interfaces` (MetalLB), `grafanaAdminPassword`
+  (kube-prometheus-stack).
+- **Pod Security:** Talos enforces `baseline` in every namespace. Apps that
+  need more bring their namespace with `privileged`: MetalLB (ARP from the
+  host's network), kube-prometheus-stack (node-exporter), talos-operator.
 
 ## Labels
 
@@ -153,15 +158,24 @@ kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n argocd get applications
 
 Expected: `argocd-pep`, `argocd-configuration-pep`, `talos-operator-pep`
 (taking `pep` over with the restored state), `sealed-secrets-pep`,
-`sealed-secrets-web-pep`, `cert-manager-pep`, `external-dns-pep` and
-`envoy-gateway-pep`, all `Synced` and `Healthy` except: external-dns and the
-issuers wait for the Cloudflare token, the Gateway's certificate for that
-too, and the Gateway for an address. Then, once per cluster, and committed
+`sealed-secrets-web-pep`, `cert-manager-pep`, `external-dns-pep`,
+`envoy-gateway-pep`, `metallb-pep` and `kube-prometheus-stack-pep`, all
+`Synced` and `Healthy` except: external-dns and the issuers wait for the
+Cloudflare token, the Gateway's certificate for that too, the Gateway for an
+address, and Grafana for its password. Then, once per cluster, and committed
 right away:
 
 ```bash
 gitops/bootstrap/backup-sealing-key.sh     # gitops/bootstrap/pep/backups/sealing-key.sops.yaml
 gitops/bootstrap/seal-cloudflare-token.sh  # cloudflareApiToken in gitops/clusters/pep/values/
+gitops/bootstrap/seal-grafana-password.sh  # grafanaAdminPassword in gitops/clusters/pep/values/
+```
+
+Grafana's admin password, kept only in the cluster:
+
+```bash
+kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n monitoring get secret grafana-admin \
+  -o jsonpath='{.data.admin-password}' | base64 -d | wl-copy   # user admin
 ```
 
 The web UI at `https://argocd.pep.lab.christianhuth.dev` once the Gateway

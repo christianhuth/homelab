@@ -1,0 +1,23 @@
+{{- /*
+Grafana's admin: user admin, the password sealed for this cluster
+(grafanaAdminPassword from the cluster's values). The Sealed Secrets
+controller turns it into the Secret grafana-admin.
+*/ -}}
+{{- with .Values.grafanaAdminPassword }}
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: grafana-admin
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  encryptedData:
+    admin-password: {{ . }}
+  template:
+    metadata:
+      name: grafana-admin
+      namespace: {{ $.Release.Namespace }}
+    data:
+      admin-user: admin
+{{- end }}
