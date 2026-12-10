@@ -68,6 +68,25 @@
       within 30 days of expiry, so running them more often does no harm. The
       Proxmox nodes renew theirs themselves.
 
+- [ ] **pep as a TalosCluster.** For now pep is a TalosControlPlane alone
+      (`gitops/apps/hub/talos-operator/talos-operator/templates/pep.yaml`);
+      a TalosCluster around it shows pep as a cluster in talos-operator's UI
+      and is the only way to the operator's PXE boot stack
+      (`pxeServerSpec`, `ENABLE_PXE_BOOT_STACK`), which could replace the ISO
+      on the JetKVMs. It adds nothing else: the same fields as the
+      TalosControlPlane, and TalosClusterAddons select TalosControlPlanes.
+      Mind, as of v0.8.0:
+      - with the control plane inline, the TalosCluster creates the
+        TalosControlPlane of its own name and overwrites its spec on every
+        run, so pep's spec moves into the TalosCluster;
+      - with `controlPlaneRef` instead, pep's TalosControlPlane stays as it
+        is, but deleting the TalosCluster still deletes the TalosControlPlane
+        and TalosWorker *of the TalosCluster's name*, referenced or not
+        (`handleDelete`): with both named `pep`, that is pep's.
+
+      Look at the PXE stack first (what it needs from busquets' DHCP, host
+      network, privileges), then decide between inline and reference.
+
 - [ ] **New kubeconfig and talosconfig for pep by mid-November 2027.** Their
       client certificates expire on 2027-12-03. Not with `02-get-configs.sh`,
       whose Secrets hold the same certificates: a talosconfig from the PKI's
