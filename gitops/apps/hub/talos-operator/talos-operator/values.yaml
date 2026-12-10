@@ -20,3 +20,13 @@ talos-operator:
       # TODO: raise this together with the dependency's version in Chart.yaml.
       tag: v0.8.0
       pullPolicy: IfNotPresent
+
+# The web UI's HTTPRoute on the cluster's Gateway
+# (apps/baseline/envoy-gateway-system); none without a hostname. The UI has no
+# login of its own: whoever reaches it can change and delete the cluster's
+# TalosControlPlane.
+route:
+  hostname: ""
+  gateway:
+    name: default
+    namespace: envoy-gateway-system

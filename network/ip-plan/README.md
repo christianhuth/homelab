@@ -40,7 +40,7 @@ same port. nic1 is an access port in VLAN 61.
 | `192.168.251.0/24` | WireGuard for admins                                       |
 | `192.168.252.0/24` | WireGuard for the family                                   |
 | `10.20.0.0/16`     | routed lab networks (later)                                |
-| `10.30.0.0/16`     | Kubernetes LoadBalancer pools, announced via BGP           |
+| `10.30.0.0/16`     | Kubernetes LoadBalancer pools, announced via BGP (later; for now pep's pool is Layer 2 in `192.168.60.0/24`) |
 | see [../kubernetes](../kubernetes/README.md) | pod and service networks, always set explicitly |
 
 Both WireGuard networks end on busquets. The WireGuard that exists today
@@ -59,7 +59,9 @@ Node _N_ gets `.1N` in every network, its JetKVM gets `.2N`.
 | 192.168.10.21-23    | JK-01..03 | fixed lease     |                                          |
 | 192.168.20.53       | PiG       | 192.168.0.53    | DNS for the whole home                   |
 | 192.168.20.55       | nas       | 192.168.0.55    |                                          |
+| 192.168.60.10       | pep       | from the start  | Kubernetes API, Talos' VIP, `pep.lab.christianhuth.dev` |
 | 192.168.60.11-13    | M5-01..03 | from the start  | nic0, `m5-0N.lab.christianhuth.dev`      |
+| 192.168.60.100-199  | pep       | from the start  | LoadBalancer Services (MetalLB, Layer 2), until BGP and `10.30.0.0/16` |
 | 192.168.61.11-13    | M5-01..03 | from the start  | nic1                                     |
 
 ## Until the VLANs exist

@@ -1,0 +1,13 @@
+---
+metallb:
+  # Layer 2 only: no BGP, so no FRR next to the speakers
+  frrk8s:
+    enabled: false
+
+# The cluster's addresses for Services of type LoadBalancer, answered by ARP
+# from one node at a time (templates/l2.yaml); none without addresses.
+l2:
+  # Ranges or CIDRs, e.g. 192.168.60.100-192.168.60.199
+  addresses: []
+  # Kernel names of the interfaces to answer on; every interface if empty
+  interfaces: []

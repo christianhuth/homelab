@@ -1,0 +1,12 @@
+{{- /*
+The speakers answer ARP from the nodes' network and need host networking and
+NET_RAW: more than Pod Security's baseline, which Talos enforces, allows.
+*/ -}}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/audit: privileged
+    pod-security.kubernetes.io/warn: privileged

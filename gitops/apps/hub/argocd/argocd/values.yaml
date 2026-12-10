@@ -5,6 +5,21 @@ argo-cd:
       # Diff against what the API server would make of a manifest (defaults,
       # fields other controllers own) instead of the raw manifest
       controller.diff.server.side: "true"
+      # TLS ends at the cluster's Gateway, which talks plain HTTP to the
+      # server behind it
+      server.insecure: "true"
+  # On the cluster's Gateway (apps/baseline/envoy-gateway-system), its
+  # hostname from the cluster's values. The dry run is skipped: the Gateway
+  # API's CRDs come from another Application.
+  server:
+    httproute:
+      enabled: true
+      annotations:
+        argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+      parentRefs:
+        - name: default
+          namespace: envoy-gateway-system
+          sectionName: https
   # No single sign-on yet: the admin user, its first password in the Secret
   # argocd-initial-admin-secret
   dex:

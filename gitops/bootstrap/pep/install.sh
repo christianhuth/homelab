@@ -14,16 +14,20 @@ gitops=../..
 
 k() { kubectl --kubeconfig "$kubeconfig" "$@"; }
 
-# A hub app's chart, rendered and applied the way Argo CD itself does it later
-# (helm template, server-side apply, its field manager), so the Application
-# the ApplicationSet hub makes for it takes the objects over without a
-# conflict, and no Helm release is left behind.
+# A hub app's chart with pep's values for it, rendered and applied the way
+# Argo CD itself does it later (helm template, server-side apply, its field
+# manager), so the Application the ApplicationSet hub makes for it takes the
+# objects over without a conflict, and no Helm release is left behind. Its
+# HTTPRoutes wait for Argo CD: the Gateway API's CRDs come with Envoy Gateway.
 apply_hub_app() {
     local chart=$gitops/apps/hub/argocd/$1
+    local values=$gitops/clusters/pep/values/argocd/$1.yaml
     helm dependency update "$chart"
     helm template "$1" "$chart" \
         --namespace argocd --include-crds --skip-tests \
+        $([[ -f $values ]] && echo --values "$values") \
         --kube-version "$(k version -o json | jq -r .serverVersion.gitVersion)" \
+        | yq 'select(.kind != "HTTPRoute")' \
         | k apply --server-side --field-manager argocd-controller -n argocd -f -
 }
 
@@ -36,7 +40,7 @@ if [[ -f backups/sealing-key.sops.yaml ]]; then
 fi
 
 # talos-operator's state for pep (the Talos PKI and what it last applied),
-# from its backup (platforms/talos/talos-operator/backup-state.sh), before
+# from its backup (platforms/talos/talos-operator/03-backup-state.sh), before
 # Argo CD starts the operator: it then takes pep over as it is instead of
 # making a new PKI. Not a SealedSecret: the operator keeps writing to it, and
 # Sealed Secrets would put it back every time.

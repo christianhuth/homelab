@@ -1,0 +1,10 @@
+---
+l2:
+  # In the nodes' network, clear of the VIP (.10) and the nodes (.11-.13);
+  # network/ip-plan
+  addresses:
+    - 192.168.60.100-192.168.60.199
+  # nic0 on every node, by its kernel name: the storage network's nic1 sits
+  # in the same flat network for now and must not answer for these addresses
+  interfaces:
+    - enp2s0

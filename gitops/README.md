@@ -54,10 +54,11 @@ What every cluster gets, from [apps/baseline](apps/baseline/):
 | App | Namespace | What |
 | --- | --- | --- |
 | `sealed-secrets` | `sealed-secrets` | Opens the SealedSecrets in Git; one fixed sealing key per cluster |
-| `sealed-secrets-web` | `sealed-secrets` | A page to seal a Secret for the cluster, at `https://sealed-secrets.<cluster>.lab.christianhuth.dev`; it can't read the cluster's Secrets |
+| `sealed-secrets-web` | `sealed-secrets` | A page to seal a Secret for the cluster, at `https://secrets.<cluster>.lab.christianhuth.dev`; it can't read the cluster's Secrets |
 | `cert-manager` | `cert-manager` | Certificates from Let's Encrypt, DNS-01 at Cloudflare: ClusterIssuers `letsencrypt` and `letsencrypt-staging` |
 | `external-dns` | `external-dns` | A records at Cloudflare for Services of type LoadBalancer and HTTPRoutes, only in the cluster's subdomain |
 | `envoy-gateway` | `envoy-gateway-system` | Envoy Gateway and the Gateway API's CRDs, plus the cluster's shared Gateway |
+| `metallb` | `metallb-system` | Addresses for Services of type LoadBalancer (the Gateway's among them), announced by ARP (Layer 2) from one node at a time |
 
 - **Names:** every cluster has its own subdomain, `<cluster>.lab.christianhuth.dev`;
   its apps are `<app>.<cluster>.lab.christianhuth.dev`. Only that cluster's
@@ -69,18 +70,23 @@ What every cluster gets, from [apps/baseline](apps/baseline/):
   certificate from cert-manager. An app only brings an HTTPRoute with its
   hostname (`sectionName: https`); external-dns publishes it, pointing at
   the Gateway's address.
-- **The Gateway's address** comes from a Service of type LoadBalancer. Until
-  the cluster hands out LoadBalancer IPs (with the CNI, step 2 in
-  [../platforms/talos](../platforms/talos/README.md#order)), it has none:
-  the routes work inside the cluster, nothing is published, apps are reached
-  with `kubectl port-forward`.
+- **The Gateway's address** comes from a Service of type LoadBalancer, which
+  MetalLB serves from the cluster's pool (`l2.addresses` in its values; on
+  `pep` 192.168.60.100-199, [../network/ip-plan](../network/ip-plan/README.md)).
+  MetalLB answers ARP only on the interfaces in `l2.interfaces` (on `pep`
+  nic0, `enp2s0`): nic1 sits in the same flat network for now. Layer 2
+  until BGP comes (`10.30.0.0/16`).
+- **On `pep`:** Argo CD at `https://argocd.pep.lab.christianhuth.dev`,
+  Sealed Secrets Web at `https://secrets.pep.lab.christianhuth.dev`. The
+  bootstrap leaves HTTPRoutes out (no Gateway API yet); Argo CD adds them.
 - **Cloudflare's API token** is the one Ansible uses, for the zone
   `christianhuth.dev`, which exists for the lab only
   ([../network/dns](../network/dns/README.md)). `bootstrap/seal-cloudflare-token.sh`
   seals it per cluster into its values for cert-manager and external-dns.
 - **A cluster's values** for these apps: `gateway.domain` (Envoy Gateway),
   `external-dns.domainFilters` and `external-dns.txtOwnerId` (external-dns),
-  `route.hostname` (Sealed Secrets Web), `cloudflareApiToken`.
+  `route.hostname` (Sealed Secrets Web), `cloudflareApiToken`,
+  `l2.addresses` and `l2.interfaces` (MetalLB).
 
 ## Labels
 
@@ -129,8 +135,8 @@ ApplicationSets get it from Argo CD.
 
 Once, and again after `pep` was rebuilt, right after `pep`'s first start
 from the kind cluster
-([../platforms/talos/talos-operator/bootstrap](../platforms/talos/talos-operator/bootstrap/README.md)),
-after `hand-over.sh prepare` there (the state backup committed and pushed,
+([../platforms/talos/talos-operator](../platforms/talos/talos-operator/README.md#first-start)),
+after its `04-migrate-operator.sh` (the state backup committed and pushed,
 the operator in kind stopped). Argo CD reads
 the repo without credentials (it is public), so this folder has to be pushed
 first. From the repo, in the dev shell:
@@ -192,8 +198,6 @@ kubectl create secret generic <name> -n <namespace> --from-literal=<key>=<value>
 
 ## Next
 
-- LoadBalancer IPs (MetalLB), so the Gateway gets an address; then Argo CD
-  and Sealed Secrets Web on their own names.
 - Spokes: their bootstrap in `bootstrap/<cluster>/` (e.g. the ServiceAccount
   and ClusterRoleBinding the hub's Argo CD logs in with), and registering
   Cluster API's clusters in Argo CD with their labels.
