@@ -16,6 +16,12 @@ external-dns:
   # Records it made itself (marked by a TXT record with its owner) also go
   # away again; records of anyone else stay untouched
   policy: sync
+  extraArgs:
+    # The zone christianhuth.dev, by its ID: with Cloudflare, the domain
+    # filter also picks the zones, and a cluster's subdomain matches none, so
+    # nothing would be written. Named by ID, the zone is used, and the domain
+    # filter only limits the records
+    zone-id-filter: adb5bcfded5ff3f39e596780104fa4d2
 
 # Cloudflare's API token, sealed for this cluster, namespace external-dns and
 # the Secret cloudflare-api-token
