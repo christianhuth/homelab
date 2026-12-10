@@ -92,7 +92,9 @@ so only you can read them.
 talosctl -n 192.168.60.11 health   # TALOSCONFIG comes from the dev shell
 kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml get nodes -o wide
 
-# The operator's web UI (on while trying it out; no login, so never expose it)
+# The operator's web UI (on while trying it out; no login): once Argo CD runs
+# it on pep, https://talos.pep.lab.christianhuth.dev from the home network;
+# in kind, or without the Gateway:
 kubectl -n talos-operator port-forward svc/talos-operator-ui 8082   # http://localhost:8082
 ```
 

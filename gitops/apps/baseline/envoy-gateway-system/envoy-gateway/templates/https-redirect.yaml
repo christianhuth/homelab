@@ -1,0 +1,26 @@
+{{- /*
+Plain HTTP on the Gateway only redirects to HTTPS, for every name of the
+cluster's subdomain; apps attach to the https listener. A route with its own
+hostname on the http listener (e.g. an HTTP-01 challenge) still wins, being
+more specific. No DNS record for it: without hostnames of its own,
+external-dns would take the listener's and publish a wildcard *.<domain>.
+*/ -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Values.gateway.name }}-https-redirect
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    external-dns.kubernetes.io/gateway-hostname-source: defined-hosts-only
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

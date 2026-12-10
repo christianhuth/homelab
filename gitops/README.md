@@ -69,7 +69,8 @@ What every cluster gets, from [apps/baseline](apps/baseline/):
   and HTTPS for `*.<cluster>.lab.christianhuth.dev`, with a wildcard
   certificate from cert-manager. An app only brings an HTTPRoute with its
   hostname (`sectionName: https`); external-dns publishes it, pointing at
-  the Gateway's address.
+  the Gateway's address. HTTP only redirects to HTTPS, through the route
+  `default-https-redirect`, which gets no DNS record.
 - **The Gateway's address** comes from a Service of type LoadBalancer, which
   MetalLB serves from the cluster's pool (`l2.addresses` in its values; on
   `pep` 192.168.60.100-199, [../network/ip-plan](../network/ip-plan/README.md)).
@@ -77,15 +78,19 @@ What every cluster gets, from [apps/baseline](apps/baseline/):
   nic0, `enp2s0`): nic1 sits in the same flat network for now. Layer 2
   until BGP comes (`10.30.0.0/16`).
 - **On `pep`:** Argo CD at `https://argocd.pep.lab.christianhuth.dev`,
-  Sealed Secrets Web at `https://secrets.pep.lab.christianhuth.dev`. The
+  Sealed Secrets Web at `https://secrets.pep.lab.christianhuth.dev`,
+  talos-operator's UI at `https://talos.pep.lab.christianhuth.dev`. The
   bootstrap leaves HTTPRoutes out (no Gateway API yet); Argo CD adds them.
+  The names are public, the Gateway's address isn't: only the home network
+  reaches them. That is what the talos-operator's UI, which has no login,
+  relies on.
 - **Cloudflare's API token** is the one Ansible uses, for the zone
   `christianhuth.dev`, which exists for the lab only
   ([../network/dns](../network/dns/README.md)). `bootstrap/seal-cloudflare-token.sh`
   seals it per cluster into its values for cert-manager and external-dns.
 - **A cluster's values** for these apps: `gateway.domain` (Envoy Gateway),
   `external-dns.domainFilters` and `external-dns.txtOwnerId` (external-dns),
-  `route.hostname` (Sealed Secrets Web), `cloudflareApiToken`,
+  `route.hostname` (Sealed Secrets Web, talos-operator), `cloudflareApiToken`,
   `l2.addresses` and `l2.interfaces` (MetalLB).
 
 ## Labels
@@ -159,13 +164,15 @@ gitops/bootstrap/backup-sealing-key.sh     # gitops/bootstrap/pep/backups/sealin
 gitops/bootstrap/seal-cloudflare-token.sh  # cloudflareApiToken in gitops/clusters/pep/values/
 ```
 
-The web UI, until it gets an ingress and single sign-on:
+The web UI at `https://argocd.pep.lab.christianhuth.dev` once the Gateway
+has its address, before that through a port-forward; user admin until single
+sign-on comes:
 
 ```bash
 kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n argocd get secret argocd-initial-admin-secret \
   -o jsonpath='{.data.password}' | base64 -d | wl-copy        # admin's password
-kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n argocd port-forward svc/argocd-server 8080:443
-# https://localhost:8080, user admin
+kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml -n argocd port-forward svc/argocd-server 8080:80
+# http://localhost:8080 (server.insecure: TLS ends at the Gateway)
 ```
 
 ## Pull requests

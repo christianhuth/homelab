@@ -10,8 +10,9 @@ talos-operator:
   replicaCount: 1
   # The operator's web UI, on while trying the operator out. It shows the
   # operator's resources and their events, and can create, change and delete
-  # them, with no login at all: only through a port-forward, never exposed
-  # (deleting a TalosControlPlane with deletionPolicy reset wipes its nodes).
+  # them, with no login at all (deleting a TalosControlPlane with
+  # deletionPolicy reset wipes its nodes): on the Gateway (route below), whose
+  # address only the home network reaches, or through a port-forward:
   #   kubectl -n talos-operator port-forward svc/talos-operator-ui 8082
   ui:
     enabled: true
@@ -24,7 +25,8 @@ talos-operator:
 # The web UI's HTTPRoute on the cluster's Gateway
 # (apps/baseline/envoy-gateway-system); none without a hostname. The UI has no
 # login of its own: whoever reaches it can change and delete the cluster's
-# TalosControlPlane.
+# TalosControlPlane. Fine only while the Gateway's address is private, reached
+# from the home network alone.
 route:
   hostname: ""
   gateway:
