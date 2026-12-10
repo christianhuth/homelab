@@ -43,6 +43,16 @@ kube-prometheus-stack:
     # on every render, so a new one, and a restart, after every commit
     admin:
       existingSecret: grafana-admin
+    # Dashboards go into the folder their ConfigMap names in the annotation
+    # grafana_folder (other apps' too); the stack's own dashboards into
+    # "Prometheus Operator". Without the annotation: General.
+    sidecar:
+      dashboards:
+        annotations:
+          grafana_folder: Prometheus Operator
+        folderAnnotation: grafana_folder
+        provider:
+          foldersFromFilesStructure: true
 
 # Grafana's admin password, sealed for this cluster, namespace monitoring and
 # the Secret grafana-admin (gitops/bootstrap/seal-grafana-password.sh). Until
