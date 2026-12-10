@@ -1,8 +1,5 @@
-{{- /*
-Sealed Secrets Web on the cluster's shared Gateway, HTTPS only. The dry run
-is skipped because the Gateway API's CRDs come from another Application.
-*/ -}}
 {{- with .Values.route.hostname }}
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
