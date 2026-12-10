@@ -1,12 +1,11 @@
-{{- /*
-node-exporter reads the nodes themselves, with the host's network, PIDs and
-file system: more than Pod Security's baseline, which Talos enforces, allows.
-*/ -}}
+---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Release.Namespace }}
   labels:
+    # node-exporter reads the nodes themselves, with the host's network, PIDs and
+    # file system: more than Pod Security's baseline, which Talos enforces, allows.
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: privileged
     pod-security.kubernetes.io/warn: privileged
