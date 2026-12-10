@@ -69,7 +69,7 @@
       Proxmox nodes renew theirs themselves.
 
 - [ ] **New kubeconfig and talosconfig for pep by mid-November 2027.** Their
-      client certificates expire on 2027-12-03. Not with `get-configs.sh`,
+      client certificates expire on 2027-12-03. Not with `02-get-configs.sh`,
       whose Secrets hold the same certificates: a talosconfig from the PKI's
       backup, then a kubeconfig through Talos
       ([platforms/talos/talos-operator](platforms/talos/talos-operator/README.md#renewing-access)).

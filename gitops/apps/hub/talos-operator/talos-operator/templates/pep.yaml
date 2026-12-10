@@ -3,8 +3,8 @@
 # configuration from this resource and keeps the nodes on it: install, Talos
 # and Kubernetes upgrades, config changes, and undoing changes made on a node
 # by hand. It runs on pep itself (this chart), apart from the first start
-# (platforms/talos/talos-operator/bootstrap). Plain YAML, no Helm templating:
-# the kind bootstrap applies it as it is, too.
+# (platforms/talos/talos-operator, 01-install-operator.sh). Plain YAML, no
+# Helm templating.
 #
 # It renders Talos 1.13's format, also on Talos 1.14: changes to the main
 # document, and to the documents it generates itself (HostnameConfig), go into

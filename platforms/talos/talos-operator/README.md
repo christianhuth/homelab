@@ -12,19 +12,74 @@ It runs on `pep` itself, as the hub app `talos-operator-pep` of Argo CD
 [gitops/apps/hub/talos-operator/talos-operator](../../../gitops/apps/hub/talos-operator/talos-operator/),
 `pep`'s in [templates/pep.yaml](../../../gitops/apps/hub/talos-operator/talos-operator/templates/pep.yaml).
 Only `pep`'s first start, or a rebuild, runs it in a throwaway kind cluster
-on the laptop first ([bootstrap/](bootstrap/README.md)).
+on the laptop first, `talos-bootstrap`: `pep` can't run the operator before
+it exists. The scripts here do that, in the order of their numbers
+([First start](#first-start)):
 
-| File | What |
+| Script | What |
 | --- | --- |
-| [get-configs.sh](get-configs.sh) | Writes pep's kubeconfig and talosconfig ([Access](#access)) |
-| [backup-state.sh](backup-state.sh) | Saves the operator's state Secret to `gitops/bootstrap/pep/backups/pep-state.sops.yaml` ([Backing up the PKI](#backing-up-the-pki)) |
-| [bootstrap/](bootstrap/README.md) | `pep`'s first start from a kind cluster on the laptop, handing over to Argo CD on `pep`, starting over |
+| [00-create-kind-cluster.sh](00-create-kind-cluster.sh) | Creates `talos-bootstrap`; its kubeconfig goes to `bootstrap.kubeconfig` here (not in Git), not into `~/.kube/config` |
+| [01-install-operator.sh](01-install-operator.sh) | Puts the operator and `pep`'s `TalosControlPlane` into it, from the chart Argo CD uses on `pep` |
+| [02-get-configs.sh](02-get-configs.sh) | Writes `pep`'s kubeconfig and talosconfig ([Access](#access)) |
+| [03-backup-state.sh](03-backup-state.sh) | Saves the operator's state, the Talos PKI with it, to `gitops/bootstrap/pep/backups/pep-state.sops.yaml` ([Backing up the PKI](#backing-up-the-pki)) |
+| [04-migrate-operator.sh](04-migrate-operator.sh) | Stops the operator in kind and puts its state on `pep`, for the operator Argo CD runs there |
+| [05-remove-kind-cluster.sh](05-remove-kind-cluster.sh) | Once the operator on `pep` took over: deletes `talos-bootstrap` and `bootstrap.kubeconfig` |
 
-Both scripts are for `pep`'s first start, so they read from the kind
-cluster by default; for the operator on `pep` they get `pep`'s kubeconfig as
-their argument. All commands run from this folder, in the dev shell;
-`kubectl` ones against `pep` (`~/.kube/configs/homelab/pep.yaml`, or through
+All of them read from the kind cluster; 02 and 03 take another kubeconfig as
+their argument. Commands run from this folder, in the dev shell; `kubectl`
+ones against `pep` (`~/.kube/configs/homelab/pep.yaml`, or through
 kubeswitch).
+
+## First start
+
+Before: the fixed leases from `mikrotik.yml`, the nodes in maintenance mode,
+the ISO unmounted ([../README.md](../README.md#the-iso-on-the-jetkvms)).
+
+```bash
+./00-create-kind-cluster.sh
+./01-install-operator.sh       # the operator installs the nodes, waits for them, bootstraps etcd
+export KUBECONFIG=$PWD/bootstrap.kubeconfig
+kubectl -n talos-operator get taloscontrolplane,talosmachine --watch   # until pep is Ready
+```
+
+Each node goes from `Installing` to `Available`, then `pep` through
+`Bootstrapped` to `Ready`, about a minute before the nodes are `Ready` in
+Kubernetes. Until then kube-proxy and Flannel can show
+`CreateContainerConfigError` ("services have not yet been read at least
+once"), which passes on its own. Events per node:
+`kubectl -n talos-operator describe talosmachine`.
+
+Then hand `pep` over to the operator Argo CD runs on it:
+
+```bash
+unset KUBECONFIG
+./02-get-configs.sh            # ~/.kube/configs/homelab/pep.yaml, ~/.talos/configs/homelab/pep.yaml
+./03-backup-state.sh           # the PKI into the repo: commit and push it
+./04-migrate-operator.sh       # stops the operator in kind, puts its state on pep
+../../../gitops/bootstrap/pep/install.sh   # Argo CD, which starts the operator on pep
+./05-remove-kind-cluster.sh    # once the operator there took pep over
+```
+
+04 first checks that the backup holds the PKI of the operator in kind, and
+afterwards that `pep` does. The operator on `pep` then finds the state and
+picks the nodes up as they are (`talos-operator-pep` `Synced` and
+`Healthy`, every node `Available`, no reinstall); 05 checks exactly that
+before it deletes anything. Until 05, the operator in kind comes back with
+`kubectl --kubeconfig bootstrap.kubeconfig -n talos-operator scale deployment talos-operator --replicas 1`.
+
+## Starting over
+
+```bash
+# The nodes back to maintenance mode: only STATE and EPHEMERAL, so the
+# installed Talos boots into maintenance mode, no ISO needed. Takes pep down
+# with everything on it, the operator and Argo CD included.
+talosctl -n 192.168.60.11,192.168.60.12,192.168.60.13 reset \
+  --graceful=false --reboot --system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL
+```
+
+Then the first start again; its new PKI replaces the old backup in 03. Not
+by deleting `pep`'s `TalosControlPlane`: Argo CD never prunes it, and while
+the operator waits for nodes it never gets to the deletion anyway.
 
 ## Access
 
@@ -33,7 +88,7 @@ talosconfig, one file per cluster, overwritten on a rebuild. Both hold keys,
 so only you can read them.
 
 ```bash
-./get-configs.sh   # from the kind cluster: ~/.kube/configs/homelab/pep.yaml, ~/.talos/configs/homelab/pep.yaml
+./02-get-configs.sh   # from the kind cluster: ~/.kube/configs/homelab/pep.yaml, ~/.talos/configs/homelab/pep.yaml
 talosctl -n 192.168.60.11 health   # TALOSCONFIG comes from the dev shell
 kubectl --kubeconfig ~/.kube/configs/homelab/pep.yaml get nodes -o wide
 
@@ -47,7 +102,7 @@ The talosconfig gets its own file, like the kubeconfigs under
 `~/.talos/config`: `talosctl config merge` renames an incoming context whose
 name exists, and `talosctl config remove` won't remove the current one, so
 after a rebuild the new `pep` would land next to the old one as `pep-1`.
-The operator's talosconfig names no endpoints; `get-configs.sh` adds the
+The operator's talosconfig names no endpoints; `02-get-configs.sh` adds the
 nodes' own addresses (not the VIP, which depends on etcd).
 
 ## Backing up the PKI
@@ -58,7 +113,7 @@ API, and a new operator would create a new PKI. So right after the first
 start, into the repo, encrypted, then commit it:
 
 ```bash
-./backup-state.sh   # from the kind cluster: gitops/bootstrap/pep/backups/pep-state.sops.yaml
+./03-backup-state.sh   # from the kind cluster: gitops/bootstrap/pep/backups/pep-state.sops.yaml
 ```
 
 Once is enough; again only after a rebuild, which brings a new PKI. The PKI
@@ -74,7 +129,7 @@ Every run encrypts anew, so the file changes even when the Secret didn't.
 ## Renewing access
 
 The client certificates in both files are valid for a year (the current ones
-until 2027-12-03, [TODO.md](../../../TODO.md)). `get-configs.sh` doesn't
+until 2027-12-03, [TODO.md](../../../TODO.md)). `02-get-configs.sh` doesn't
 help then: the operator's Secrets hold the same certificates. New ones,
 without the operator, also on another laptop: a talosconfig from the PKI's
 backup, then a kubeconfig through Talos.
@@ -133,7 +188,7 @@ Argo CD applies it and the operator rolls it out.
   change upstream before the operator can run three times.
 - **The talosconfig** is in the Secret `pep-talosconfig` under the key
   `pep.talosconfig`, not in a ConfigMap as the operator's docs say, and names
-  no endpoints; `get-configs.sh` adds them.
+  no endpoints; `02-get-configs.sh` adds them.
 - **`Ready` comes early:** `pep` turns `Ready` about a minute before the
   nodes do in Kubernetes.
 - **Pod Security:** the operator removes Talos' default Pod Security setup

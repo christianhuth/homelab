@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Creates the throwaway kind cluster talos-bootstrap that runs talos-operator
-# for pep's first start, until the operator moves into pep. See README.md.
+# Step 0 of pep's first start: creates the throwaway kind cluster
+# talos-bootstrap that runs talos-operator until the operator moves into pep.
+# See README.md.
 #
-#   ./create-kind-cluster.sh
+#   ./00-create-kind-cluster.sh
 #
 # Its kubeconfig goes to bootstrap.kubeconfig in this folder, not into
 # ~/.kube/config, so no kubectl context switches behind your back. Running it
-# again leaves an existing cluster as it is. Remove the cluster with:
-#   kind delete cluster --name talos-bootstrap --kubeconfig bootstrap.kubeconfig
+# again leaves an existing cluster as it is. 05-remove-kind-cluster.sh
+# removes cluster and kubeconfig again.
 set -euo pipefail
 cd "$(dirname "$0")"
 

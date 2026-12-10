@@ -4,20 +4,20 @@
 # gitops/bootstrap/pep/backups/pep-state.sops.yaml, where pep's bootstrap
 # restores it from; commit it afterwards. See README.md.
 #
-# Once after pep's first start, from the kind cluster; again only after a
+# Step 3 of pep's first start, from the kind cluster; again only after a
 # rebuild (a new PKI). The PKI never changes otherwise, and the rest is the
 # operator's last known state, which it works out anew from pep.yaml.
 #
-#   ./backup-state.sh               from the kind cluster talos-bootstrap
-#   ./backup-state.sh <kubeconfig>  from another cluster the operator runs in,
-#                                   e.g. ~/.kube/configs/homelab/pep.yaml
+#   ./03-backup-state.sh               from the kind cluster talos-bootstrap
+#   ./03-backup-state.sh <kubeconfig>  from another cluster the operator runs in,
+#                                      e.g. ~/.kube/configs/homelab/pep.yaml
 #
 # Encrypting needs only the public age key, not the YubiKey. Every run
 # encrypts anew, so the file changes even when the Secret didn't.
 set -euo pipefail
 
 # Resolved before the cd, so a path relative to where you are works too
-kubeconfig=$(realpath "${1:-$(dirname "$0")/bootstrap/bootstrap.kubeconfig}")
+kubeconfig=$(realpath "${1:-$(dirname "$0")/bootstrap.kubeconfig}")
 cd "$(dirname "$0")"
 
 tmp=$(mktemp -d)
