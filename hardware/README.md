@@ -81,6 +81,20 @@ leaves the rack.
 - 8x 2.5 GbE, 2x SFP+ (10 GbE)
 - RouterOS: `routeros_version` in
   [ansible/inventory/group_vars/mikrotik.yml](../ansible/inventory/group_vars/mikrotik.yml)
+- Port LEDs, as seen on 2026-12-30: green and steady for a link at
+  2.5 Gbit/s, yellow and blinking for traffic. A port with a slower link
+  (1 Gbit/s, 100 Mbit/s) shows only the yellow one. On xavi every port has
+  both, on kroos only the ports to xavi and sos.
+- kroos ether6 stopped receiving on 2026-12-29: at 08:07 it came up at only
+  100 Mbit/s, then dropped and came back a few times, and from 08:34 on it
+  had no link at all. The device on the other side still saw a link and
+  blinked, so it looked like a broken cable; other cables and devices on the
+  same port did no better, the same ones on other ports worked. Disabling
+  and enabling the port brought it back (2026-12-30), see
+  [../network/README.md](../network/README.md#a-device-gets-no-address).
+  Since then the docking station is on ether6 and sos on ether7, so that
+  another failure hits the dock. If it happens again, return the switch
+  under warranty.
 
 ### MikroTik hAP ax³
 

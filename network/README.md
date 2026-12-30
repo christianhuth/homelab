@@ -45,3 +45,39 @@
 | ether8 | D0:EA:11:DA:AB:24 | 24          | busquets               |
 | sfp1   | D0:EA:11:DA:AB:25 | --          | --                     |
 | sfp2   | D0:EA:11:DA:AB:26 | --          | --                     |
+
+## A device gets no address
+
+busquets hands out the addresses (DHCP server `defconf` on its bridge);
+xavi and kroos only pass the requests on. Work from busquets towards the
+device, in a terminal on each device (WebFig, WinBox or SSH):
+
+```routeros
+# busquets: did the request arrive, and was there an answer?
+/ip dhcp-server lease print where mac-address=<MAC>
+/log print where topics~"dhcp"
+/interface bridge host print where mac-address=<MAC>
+
+# kroos or xavi: does the device's port have a link (flag R), at which speed,
+# and has the switch seen the device's MAC on it?
+/interface ethernet print where name=ether6
+/interface ethernet monitor ether6 once
+/interface bridge host print where on-interface=ether6
+/log print where topics~"interface"
+```
+
+If busquets never sees the MAC, the problem is between the device and the
+switch. A device that shows a link while the switch port has none (not
+running, no "link up" in the log, no MAC) has a cable or a port that only
+works in one direction. To tell them apart, put the same device and cable
+on another port, and another device on this port. A port that stays dark
+with every cable may only hang (kroos ether6, see
+[../hardware/README.md](../hardware/README.md#mikrotik-crs310-8g2s-x2)):
+
+```routeros
+/interface ethernet disable ether6
+/interface ethernet enable ether6
+```
+
+A link that comes up at 100 Mbit/s instead of 1 or 2.5 Gbit/s means only two
+of the four wire pairs work: a cable or plug going bad, or a port.
